@@ -1,3 +1,8 @@
+# RKorAPClient (development version)
+
+- `hc_` plots keep RKorAPClient's colours with highcharter versions that no
+  longer set `highcharter.color_palette` (0.12 and later).
+
 # RKorAPClient 1.5.1
 
 - Keep interactive frequency and dispersion charts compatible with both the
