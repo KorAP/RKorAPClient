@@ -44,6 +44,8 @@
 #' theme, the path of a JSON file made with the
 #' [ECharts theme builder](https://echarts.apache.org/en/theme-builder.html), or
 #' a list such as `list(color = c("#003366", "#CC6600"), backgroundColor = "#FBF7EE")`.
+#' `idsThemeR::ids_theme_set()` sets the IDS theme for these, the `hc_` and the
+#' ggplot2 plots at once.
 #' @section Untrusted text:
 #' Do not pass queries or corpus metadata to echarts4r functions such as
 #' [echarts4r::e_title()].

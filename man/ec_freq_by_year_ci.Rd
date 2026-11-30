@@ -79,6 +79,8 @@ Use \code{\link[echarts4r:e_theme]{echarts4r::e_theme()}} or \code{\link[echarts
 theme, the path of a JSON file made with the
 \href{https://echarts.apache.org/en/theme-builder.html}{ECharts theme builder}, or
 a list such as \code{list(color = c("#003366", "#CC6600"), backgroundColor = "#FBF7EE")}.
+\code{idsThemeR::ids_theme_set()} sets the IDS theme for these, the \code{hc_} and the
+ggplot2 plots at once.
 }
 
 \section{Untrusted text}{
