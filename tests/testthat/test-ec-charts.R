@@ -261,6 +261,8 @@ test_that("rendered ECharts plots are safe, localized, clickable and switchable"
   # Zooming keeps the intervals, which are stacked.
   expect_identical(unlist(evaluate("[c.getOption().dataZoom[0].filterMode, c.getOption().toolbox[0].feature.dataZoom.filterMode]")),
     c("none", "none"))
+  expect_identical(evaluate("c.getOption().toolbox[0].feature.saveAsImage.name"),
+    "KorAP-window-HACKED-1-img-src-x-onerror-window-XSS-1")
   # Buttons that work only, and one that shows the years with their intervals as text.
   expect_false(evaluate("'brush' in c.getOption().toolbox[0].feature"))
   shown <- strsplit(evaluate("c.getOption().toolbox[0].feature.dataView.optionToContent().value"), "\n")[[1]]

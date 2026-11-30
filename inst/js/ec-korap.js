@@ -58,11 +58,15 @@ function (el, x, spec, korapChartText) {
   if (spec.categories && !horizontal) [].concat(option.xAxis).forEach(function (axis) {
     axis.axisLabel.width = Math.max(40, .8 * width / spec.categories);
   });
+  // File name of saved plots, without characters that file systems do not like
+  var name = [].concat(theirs.title || {})[0].text || option.title[0].text ||
+    option.series.slice(0, frequencies).map(function (s) { return s.name; }).join(' ');
+  name = ('KorAP ' + name).replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 80).replace(/-$/, '');
   // Clearly mark the button in use.
   option.toolbox.emphasis = { iconStyle: { borderColor: '#D55E00', borderWidth: 2.5 } };
   // filterMode: zooming must not remove the intervals nor the lines to points outside
   var tools = {
-    saveAsImage: { title: text.de ? 'Als Bild speichern' : 'Save as image' },
+    saveAsImage: { name: name, title: text.de ? 'Als SVG speichern' : 'Save as SVG' },
     dataZoom: { filterMode: 'none', title: text.de ? { zoom: 'Ausschnitt aufziehen', back: 'Ausschnitt zurücknehmen' } :
       { zoom: 'Zoom into area', back: 'Undo zoom' } },
     restore: { title: text.de ? 'Alles zurücksetzen' : 'Reset all' },
