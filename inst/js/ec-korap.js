@@ -52,6 +52,8 @@ function (el, x, spec, korapChartText) {
   grids.forEach(function (grid) { grid.bottom += below ? below + (horizontal ? 20 : 0) : 0; });
   [].concat(horizontal ? option.xAxis : option.yAxis).forEach(function (valueAxis) {
     if (String(valueAxis.name).toLowerCase() === 'ipm') valueAxis.name = 'IPM';
+    // Rotated and centred along the axis. ECharts 6 moves it beyond the labels.
+    if (!horizontal) Object.assign(valueAxis, { nameLocation: 'middle', nameGap: 15, nameMoveOverlap: true });
     valueAxis.axisLabel = { hideOverlap: grids.length > 1, formatter: function (v) {
       return spec.unit === '%' ? text.percent(v) : text.number(v) + (spec.unit ? ' ' + spec.unit : ''); } };
   });

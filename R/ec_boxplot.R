@@ -119,10 +119,12 @@ ec_boxplot <- function(df, value, category = "", group = NULL, facet = NULL, poi
       data = c(boxes, points))))
   }
 
-  share <- 100 / nlevels(facet)
+  # room for the rotated title of the value axis on the left
+  offset <- if (!horizontal && nzchar(ylabel)) 4 else 0
+  share <- (100 - offset) / nlevels(facet)
   top <- if (faceted) 50 else 40
   grids <- lapply(seq_len(nlevels(facet)), function(i) list(
-    left = paste0((i - 1) * share + 1, "%"), width = paste0(share - 2, "%"), top = top, bottom = 30,
+    left = paste0(offset + (i - 1) * share + 1, "%"), width = paste0(share - 2, "%"), top = top, bottom = 30,
     # an axis title that only one panel has must not make that panel smaller
     outerBoundsMode = "same", outerBoundsContain = if (horizontal) "all" else "axisLabel"))
   values <- lapply(seq_len(nlevels(facet)), function(i) list(type = "value", gridIndex = i - 1L,
@@ -135,7 +137,7 @@ ec_boxplot <- function(df, value, category = "", group = NULL, facet = NULL, poi
     axisLabel = list(interval = 0, width = 180, overflow = if (horizontal) "truncate" else "break")))
   # the second title is reserved for the caption
   titles <- c(list(list(text = "", left = "center"), list(text = "")), if (faceted) lapply(seq_len(nlevels(facet)),
-    function(i) list(text = levels(facet)[i], left = paste0((i - .5) * share, "%"), top = 8,
+    function(i) list(text = levels(facet)[i], left = paste0(offset + (i - .5) * share, "%"), top = 8,
       textAlign = "center", textStyle = list(fontSize = 14))))
   korapEchart(list(
     title = titles,
