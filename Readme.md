@@ -204,7 +204,26 @@ KorAPConnection() |>
 Click a legend entry to switch a curve and its interval, or All and None to
 switch all of them. `rkorap.echarts.theme` takes the name of an echarts4r theme, a
 JSON file from the [theme builder](https://echarts.apache.org/en/theme-builder.html)
-or a list, and applies to all `ec_` plots.
+or a list, and applies to all `ec_` plots. In the theme builder, design your theme,
+then click Download and choose JSON. Export saves a project for the builder itself,
+which RKorAPClient cannot use.
+
+#### Setting a theme permanently
+
+R reads options from the file `.Rprofile` in your home directory at every start
+(`.Renviron` only takes environment variables). Open it with
+`usethis::edit_r_profile()` and add, for example:
+
+```r
+# ECharts theme designed in the theme builder, for all ec_ plots
+options(rkorap.echarts.theme = "~/my-echarts-theme.json")
+
+# or the IDS theme for ggplot2, the hc_ and the ec_ plots at once
+if (requireNamespace("idsThemeR", quietly = TRUE)) idsThemeR::ids_theme_set()
+```
+
+See [idsThemeR](https://korap.ids-mannheim.de/gerrit/plugins/gitiles/IDS-Mannheim/idsThemeR)
+for how to install it.
 
 `ec_boxplot()` has no Highcharts counterpart. It plots distributions, such as the
 frequencies in single texts from `textFrequencyQuery()`:

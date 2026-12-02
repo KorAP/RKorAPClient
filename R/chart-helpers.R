@@ -190,6 +190,9 @@ chartEchartTheme <- function(e) {
   if (grepl("\\.json$", theme, ignore.case = TRUE)) {
     # Parse here, so that a broken file is reported in R rather than as an empty chart.
     theme <- jsonlite::fromJSON(theme, simplifyVector = FALSE)
+    if (!is.null(theme$themeName) && is.list(theme$theme)) {
+      stop("This JSON file is a theme builder project from Export. Use Download and choose JSON instead.", call. = FALSE)
+    }
     return(echarts4r::e_theme_custom(e, as.character(jsonlite::toJSON(theme, auto_unbox = TRUE, null = "null"))))
   }
   echarts4r::e_theme(e, theme)
