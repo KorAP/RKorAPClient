@@ -28,7 +28,8 @@ KorAPConnection(verbose=TRUE) |> corpusQuery("Hello world") |> fetchAll()
 
 For an **interactive frequency plot over time with confidence intervals**, pass the result of `frequencyQuery()` directly to `hc_freq_by_year_ci()`. This helper is provided by RKorAPClient and returns an interactive HTML widget, with tooltips and clickable data points that open the corresponding KorAP search results. No additional plotting package needs to be loaded. By default, it shows frequencies per million tokens; the example below uses `as.alternatives = TRUE` to show percentages instead.
 
-See the [Highcharts license notes](#highcharts) below.
+See the [Highcharts license notes](#highcharter-and-highcharts) below. If you are not sure
+whether they cover your use, see [Interactive plots without Highcharts](#interactive-plots-without-highcharts).
 
 ```r
 library(RKorAPClient)
@@ -42,6 +43,13 @@ KorAPConnection(verbose = TRUE) |>
 ```
 
 [![Proportion of "ergibt … Sinn"  versus "macht … Sinn" between 1980 and 2010 in newspapers and magazines](man/figures/Readme-Example-2.png)<!-- -->](https://korap.github.io/RKorAPClient/man/figures/Readme-Example-2.html)
+
+The gap `[]{0,3}` keeps the example simple, but it finds only these word forms and only
+the verb before *Sinn*, so it misses, for example, *dass es Sinn macht* or *hat Sinn gemacht*.
+Dependency annotations give more precise results: `dependency(spacy/d=oa: Sinn, [tt/l=machen])`
+finds *Sinn* as the direct object of any form of *machen*, in any word order. Run
+`demo("echarts-example")` for such a comparison up to 2025, plotted with the
+[ECharts counterpart](#interactive-plots-without-highcharts) of `hc_freq_by_year_ci()`.
 
 ### Verbose output without changing code
 
@@ -183,9 +191,18 @@ Run `demo("writtenVsSpoken_highcharts")` for the spoken/written comparison.
 
 ### Interactive plots without Highcharts
 
-The experimental `ec_` functions show the same values, confidence intervals,
-tooltips and KorAP links with the open-source [Apache ECharts](https://echarts.apache.org/)
-library. They need the [echarts4r](https://cran.r-project.org/package=echarts4r) package.
+The Highcharts library behind the `hc_` functions is licensed separately by Highsoft and
+is not free of charge for every use (see [the license notes](#highcharter-and-highcharts)).
+Whether an application is covered is not always easy to tell. At the request of users,
+we therefore added the experimental `ec_` functions, which avoid this question.
+
+The `ec_` functions show the same values, confidence intervals, tooltips and KorAP links
+with the open-source
+[Apache ECharts](https://echarts.apache.org/) library, which is, like the
+[echarts4r](https://cran.r-project.org/package=echarts4r) package they need, under the
+Apache License 2.0. They take the same arguments as their `hc_` counterparts, so you can
+switch by replacing `hc_` with `ec_` and back. Only options passed on through `...` and
+further styling with highcharter or echarts4r functions are specific to each library.
 
 | Highcharts | ECharts |
 |---|---|
@@ -723,6 +740,14 @@ Please review Highsoft's terms for
 [personal and educational use](https://shop.highcharts.com/license-eula) and
 [commercial use](https://shop.highcharts.com/license) to determine which terms
 cover your use. RKorAPClient's license does not grant a license for Highcharts.
+If you are not sure, use the `ec_` functions instead.
+
+#### echarts4r and Apache ECharts
+
+The `ec_` functions use the [echarts4r package](https://cran.r-project.org/package=echarts4r)
+and the Apache ECharts JavaScript library bundled with it. Both are distributed under the
+[Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0), which also permits
+commercial use.
 
 ### Accessed API Services
 

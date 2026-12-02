@@ -1,7 +1,8 @@
 # RKorAPClient (development version)
 
-- Added **experimental interactive plots based on Apache ECharts**, an open-source
-  alternative to Highcharts: `ec_freq_by_year_ci()`, `ec_freq_bar_ci()`,
+- Added, on user request, **experimental interactive plots based on Apache ECharts**, an open-source
+  alternative for users who are not sure whether the Highcharts license covers their
+  use: `ec_freq_by_year_ci()`, `ec_freq_bar_ci()`,
   `ec_dispersion()` and `ec_add_onclick_korap_search()`. They show the same values
   as their `hc_` counterparts, can switch all curves at once and support personal
   themes with `options(rkorap.echarts.theme = )`. A timeline and zoom buttons can be
