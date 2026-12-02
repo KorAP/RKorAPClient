@@ -2,6 +2,9 @@
 
 - `hc_` plots keep RKorAPClient's colours with highcharter versions that no
   longer set `highcharter.color_palette` (0.12 and later).
+- `textMetadata()` puts each part of a text sigle in its own URL path segment
+  instead of encoding its slashes as `%2F`, which reverse proxies such as
+  Apache reject with 404 by default (as on korap.dnb.de).
 
 # RKorAPClient 1.5.1
 

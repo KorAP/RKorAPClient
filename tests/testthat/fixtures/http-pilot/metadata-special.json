@@ -36,7 +36,7 @@
     {
       "request": {
         "method": "GET",
-        "uri": "https://korap.example.invalid/api/v1.0/corpus/TEST%2F2023%2F00003"
+        "uri": "https://korap.example.invalid/api/v1.0/corpus/TEST/2023/00003"
       },
       "response": {
         "status": 200,
