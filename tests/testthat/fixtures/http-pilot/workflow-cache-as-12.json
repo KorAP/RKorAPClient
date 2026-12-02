@@ -213,7 +213,7 @@
     {
       "request": {
         "method": "GET",
-        "uri": "https://korap.example.invalid/api/v1.0/corpus/WPD17%2FL79%2F98721"
+        "uri": "https://korap.example.invalid/api/v1.0/corpus/WPD17/L79/98721"
       },
       "response": {
         "status": 200,

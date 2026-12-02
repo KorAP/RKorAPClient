@@ -51,10 +51,12 @@ setMethod(
         textMetadata(kco, atomicSigle)
       }, textSigle))
     } else {
+      # one path segment per sigle part: reverse proxies such as Apache reject encoded slashes (%2F) by default
       url <-
         paste0(
           kco@apiUrl, "corpus/",
-          URLencode(enc2utf8(textSigle), reserved = TRUE)
+          paste(vapply(strsplit(enc2utf8(textSigle), "/", fixed = TRUE)[[1]], URLencode, "", reserved = TRUE),
+                collapse = "/")
         )
       log_info(verbose, "Getting metadata for ", textSigle, sep = "")
       res <- apiCall(kco, url)

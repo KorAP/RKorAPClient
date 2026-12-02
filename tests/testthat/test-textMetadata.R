@@ -94,7 +94,7 @@ test_that("textMetadata handles URL encoding correctly", {
     # Test with a text sigle that contains special characters
     m <- textMetadata(kco, "TEST/2023/00001")
 
-    expect_true(grepl("corpus/TEST%2F2023%2F00001", m$requestUrl[1]))
+    expect_true(grepl("corpus/TEST/2023/00001", m$requestUrl[1]))
     expect_true(grepl("textSigle", m$webUIRequestUrl[1]))
   }, cassette = "metadata-single")
 })
@@ -155,7 +155,7 @@ test_that("textMetadata preserves request information", {
 
     expect_true("requestUrl" %in% names(m))
     expect_true("webUIRequestUrl" %in% names(m))
-    expect_true(grepl(URLencode(test_sigle, reserved = TRUE), m$requestUrl[1]))
+    expect_true(endsWith(m$requestUrl[1], paste0("/corpus/", test_sigle)))
     expect_true(grepl("textSigle", m$webUIRequestUrl[1]))
   }, cassette = "metadata-single")
 })
