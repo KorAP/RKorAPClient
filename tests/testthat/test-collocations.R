@@ -181,6 +181,9 @@ test_that("mergeDuplicateCollocatesWorksAsExpected", {
   expect_equal(merged$O, 0.5)
   expect_equal(merged$O1, 1185487.5)
   expect_equal(merged$O2, 1296870.5)
+  # E adds the opportunities of both analyses rather than multiplying their sums
+  expect_equal(merged$E, (1168410.5 + 17077.5) * 1296870.5 / 23578528381.5)
+  expect_equal(merged$pmi, pmi(merged$O1, merged$O2, merged$O, merged$N, merged$E, merged$w))
   expect_equal(merged$query, "Anspruch focus(in [tt/p=NN] {[tt/l=nehmen]}) | focus({[tt/l=nehmen] in} [tt/p=NN]) Anspruch")
 })
 

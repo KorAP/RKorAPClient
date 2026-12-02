@@ -326,17 +326,18 @@ mergeDuplicateCollocates <- function(..., smoothingConstant = .5) {
   combined_df |>
     group_by(collocate, O2, N) |>
     summarise(
+      # each analysis adds its own opportunities w * O1 for the collocate
+      E = sum(w * O1) * first(O2) / first(N),
       O = sum(O) - smoothingConstant * (n()-1),
       O1 = sum(O1) - smoothingConstant * (n()-1),
       leftContextSize = sum(leftContextSize),
       rightContextSize = sum(rightContextSize),
       w = sum(w),
-      E = sum(w) * sum(O1) * first(O2) / first(N),
-      logDice = logDice(sum(O1), first(O2), sum(O), first(N), E = sum(w) * sum(O1) * first(O2) / first(N), sum(w)),
-      pmi = pmi(sum(O1), first(O2), sum(O), first(N), E = sum(w) * sum(O1) * first(O2) / first(N), sum(w)),
-      mi2 = mi2(sum(O1), first(O2), sum(O), first(N), E = sum(w) * sum(O1) * first(O2) / first(N), sum(w)),
-      mi3 = mi3(sum(O1), first(O2), sum(O), first(N), E = sum(w) * sum(O1) * first(O2) / first(N), sum(w)),
-      ll = RKorAPClient::ll(sum(O1), first(O2), sum(O), first(N), E = sum(w) * sum(O1) * first(O2) / first(N), sum(w)),
+      logDice = logDice(O1, first(O2), O, first(N), E = E, w),
+      pmi = pmi(O1, first(O2), O, first(N), E = E, w),
+      mi2 = mi2(O1, first(O2), O, first(N), E = E, w),
+      mi3 = mi3(O1, first(O2), O, first(N), E = E, w),
+      ll = RKorAPClient::ll(O1, first(O2), O, first(N), E = E, w),
       query = paste(query, collapse = " | "),
       webUIRequestUrl = buildWebUIRequestUrlFromString(korapUrl, query = paste(query, collapse = " | "), vc = first(vc)),
       across(everything(), first),

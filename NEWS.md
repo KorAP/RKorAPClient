@@ -19,6 +19,10 @@
   exact frequencies. A `reference` query for the population of
   the collocates, e.g. the objects of all verbs, gives association within the
   relation instead of relative to the whole corpus.
+- `mergeDuplicateCollocates()` no longer doubles the expected frequency `E`, and
+  thus the scores based on it, when merging, e.g., a left and a right
+  collocation analysis. Each analysis now adds its own `w * O1` to `E`, instead of
+  the sum of all window sizes being multiplied by the sum of all node frequencies.
 - `hc_` plots keep RKorAPClient's colours with highcharter versions that no
   longer set `highcharter.color_palette` (0.12 and later).
 - `textMetadata()` puts each part of a text sigle in its own URL path segment
