@@ -495,6 +495,8 @@ setMethod("apiCall", "KorAPConnection", function(kco, url, json = TRUE, getHeade
     if (is.null(result) && metadataOnly && !is.null(kco@accessToken)) {
       result <- R.cache::loadCache(dir = KorAPCacheSubDir(), key = list(url, kco@accessToken, kco@indexRevision))
     }
+    # an error response that earlier versions cached is requested again
+    if (is.list(result) && !is.null(result$errors)) result <- NULL
     if (!is.null(result)) {
       if (!is.null(result$meta)) result$meta$cached <- "local"
       return(result)
@@ -600,6 +602,19 @@ setMethod("apiCall", "KorAPConnection", function(kco, url, json = TRUE, getHeade
         cache <- FALSE
         log_info(kco@verbose, "Caching will be skipped because of warnings ")
       }
+    }
+
+    # KorAP reports some failures with status 200, e.g. a query that Krill
+    # rejects, which then lacks a result count: treat them as failed requests.
+    if (is.list(result) && !is.null(result$errors)) {
+      errors <- result$errors
+      error_msgs <- if (is.data.frame(errors) || is.matrix(errors)) {
+        apply(errors, 1, paste, collapse = ": ")
+      } else {
+        vapply(errors, paste, "", collapse = " ")
+      }
+      message("Error: ", paste(error_msgs, collapse = "\n"))
+      return(invisible(NULL))
     }
   } else {
     result <- resp |> httr2::resp_body_string()

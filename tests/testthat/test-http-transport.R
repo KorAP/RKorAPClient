@@ -51,3 +51,29 @@ test_that("a local slow response triggers the actual request timeout gracefully"
     "Timeout|timed out", ignore.case = TRUE)
   expect_null(result)
 })
+
+test_that("an error reported with status 200 counts as a failed query and is not cached", {
+  skip_on_cran()
+  skip_if_not_installed("webfakes")
+  skip_if_not_installed("callr")
+  app <- webfakes::new_app()
+  app$get("/api/v1.0/", function(req, res) {
+    res$set_header("x-index-revision", "local-index-1")
+    res$send("KorAP local HTTP fixture")
+  })
+  app$get("/settings/oauth/authorize", function(req, res) res$send("Authorization supported"))
+  app$get("/api/v1.0/search", function(req, res) {
+    res$send_json(list(errors = list(list("740", "Key definition is missing in term or span")),
+                       meta = list(count = 0L)), auto_unbox = TRUE)
+  })
+  server <- webfakes::local_app_process(app)
+  local_mocked_bindings(has_internet = function() TRUE, .package = "curl")
+  kco <- suppressMessages(KorAPConnection(KorAPUrl = server$url(), accessToken = NULL,
+    cache = FALSE, verbose = FALSE))
+  expect_message(
+    result <- suppressWarnings(frequencyQuery(kco, c("dependency(spacy/d: a, b)", "b"), "")),
+    "740: Key definition is missing"
+  )
+  expect_equal(result$totalResults, c(0, 0))
+  expect_warning(suppressMessages(frequencyQuery(kco, "dependency(spacy/d: a, b)", "")), "failed")
+})

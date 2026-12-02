@@ -23,6 +23,10 @@
   thus the scores based on it, when merging, e.g., a left and a right
   collocation analysis. Each analysis now adds its own `w * O1` to `E`, instead of
   the sum of all window sizes being multiplied by the sum of all node frequencies.
+- Queries that KorAP rejects without an HTTP error status, e.g. a `dependency()`
+  without a relation label, now report the server's error and count as failed,
+  instead of making `frequencyQuery()` stop with an unrelated error. Such
+  responses are no longer cached.
 - `hc_` plots keep RKorAPClient's colours with highcharter versions that no
   longer set `highcharter.color_palette` (0.12 and later).
 - `textMetadata()` puts each part of a text sigle in its own URL path segment
