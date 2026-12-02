@@ -31,6 +31,7 @@
   queryMissingScores = FALSE,
   missingScoreQuantile = 0.05,
   vcLabel = NA_character_,
+  reference = NULL,
   cacheAs = NULL,
   ...
 )
@@ -48,7 +49,8 @@
 
 \item{leftContextSize}{size of the left context window}
 
-\item{rightContextSize}{size of the right context window}
+\item{rightContextSize}{size of the right context window. If both are 0, the
+collocate is what the node query focuses on, see \code{\link[=collocationAnalysis]{collocationAnalysis()}}.}
 
 \item{topCollocatesLimit}{limit analysis to the n most frequent collocates in the search hits sample}
 
@@ -100,6 +102,10 @@ result of earlier versions, e.g. in order to study repulsion.}
 
 \item{vcLabel}{optional label override for the current virtual corpus (used internally when named VC collections are expanded)}
 
+\item{reference}{only with \code{leftContextSize = rightContextSize = 0}: a query for
+the population that the collocates are drawn from, see the section on
+syntactic relations}
+
 \item{cacheAs}{path to an RDS file to keep the result in. If the file exists and records the same call, it is read back instead of contacting the server; otherwise the query is run and its result stored there. Unlike the connection's \code{cache}, this file belongs to the caller, which is what keeps an analysis reproducible once the corpus has grown or the scores have changed. Defaults to \code{NULL} (no file).
 
 The analysis parameters are stored alongside the result. If they differ from
@@ -146,6 +152,38 @@ In this case, the client library will fall back to client-side tokenization whic
 This might lead to false negatives and to frequencies that differ from corresponding ones acquired via the web
 user interface.
 }
+\section{Syntactic relations}{
+
+With \code{leftContextSize = 0} and \code{rightContextSize = 0}, the collocates are not
+looked for next to the matches of the node query but are the matches themselves.
+The node query must focus on a class of a single token, for example on the
+object of a verb in a dependency query:
+\verb{focus(1: dependency(spacy/d=oa: \{1:[tt/p=NN]\}, [tt/l=machen]))}. For exact
+frequencies, each collocate is required in that class in addition to its
+conditions, e.g. \verb{\{1:[(tt/p=NN) & orth=Fehler]\}}. \code{O1} is the number of matches
+of the node query, here of noun objects of \emph{machen}, and the window size \code{w} is
+\enumerate{
+\item Collocates are word forms, so that, for example, \emph{macht} and \emph{machen} are
+counted separately.
+}
+
+By default, \code{N} and \code{O2} are the corpus size and the corpus frequency of the
+collocate, so that the scores measure how much more often a word occurs in the
+relation than in the corpus as a whole. A word that is frequent as an object of
+any verb thus scores high with every verb. For association within the relation,
+as in word sketches, pass a \code{reference} query for the population the collocates
+are drawn from, e.g. \verb{focus(1: dependency(spacy/d=oa: \{1:[tt/p=NN]\}, []))} for the
+noun objects of all verbs. \code{N} is then the number of its matches and \code{O2} the
+number of those with the collocate. The node query must match a subset of the
+reference query.
+
+Relation labels are decisions of the parser. A query that requires a label
+that already stands for what you want to find out, such as \code{cvc}
+(collocational verb construction) for light verb constructions, presupposes
+the result and misses the instances the parser labels otherwise: spaCy labels
+\emph{in Brand setzen}, for example, as \code{mo} (modifier) about as often as \code{cvc}.
+}
+
 \section{Interpreting multi-VC comparisons}{
 
 
@@ -246,6 +284,25 @@ KorAPConnection(verbose = TRUE) |> auth() |>
 KorAPConnection(verbose = TRUE) |>
   collocationAnalysis("focus(in [tt/p=NN] {[tt/l=setzen]})",
     leftContextSize = 1, rightContextSize = 0, exactFrequencies = FALSE, topCollocatesLimit = 20
+  )
+}
+
+\dontrun{
+
+# Verbs that take "Sinn" as their object, according to the spaCy dependencies
+KorAPConnection(verbose = TRUE) |>
+  collocationAnalysis("focus(1: dependency(spacy/d=oa: Sinn, {1:[]}))",
+    leftContextSize = 0, rightContextSize = 0, topCollocatesLimit = 20
+  )
+}
+
+\dontrun{
+
+# Typical noun objects of "machen", compared with the noun objects of all verbs
+KorAPConnection(verbose = TRUE) |>
+  collocationAnalysis("focus(1: dependency(spacy/d=oa: {1:[tt/p=NN]}, [tt/l=machen]))",
+    reference = "focus(1: dependency(spacy/d=oa: {1:[tt/p=NN]}, []))",
+    leftContextSize = 0, rightContextSize = 0, topCollocatesLimit = 20
   )
 }
 

@@ -19,11 +19,19 @@ utils::globalVariables(c("."))
 #' @param lemmatizeNodeQuery      logical, set to TRUE if node query should be lemmatized, i.e. `x -> [tt/l=x]`
 #' @param lemmatizeCollocateQuery logical, set to TRUE if collocate query should be lemmatized, i.e. `x -> [tt/l=x]`
 #' @param leftContextSize    size of the left context window
-#' @param rightContextSize   size of the right context window
+#' @param rightContextSize   size of the right context window. If both are 0, the
+#'   collocate is what the node query focuses on, see [collocationAnalysis()].
 #' @param scoreFunctions     named list of score functions of the form function(O1, O2, O, N, E, window_size), see e.g. [pmi]
 #' @param smoothingConstant  smoothing constant will be added to all observed values
 #' @param observed           if collocation frequencies are already known (or estimated from a sample) they can be passed as a vector here, otherwise: NA
 #' @param ignoreCollocateCase     logical, set to TRUE if collocate case should be ignored
+#' @param reference          only with `leftContextSize = rightContextSize = 0`: a query
+#'   for the population that the collocates are drawn from, focusing on a class
+#'   like `node`, e.g. `focus(1: dependency(spacy/d=oa: {1:[tt/p=NN]}, []))` for the
+#'   noun objects of any verb. `N` is then the number of its matches and `O2` the
+#'   number of those with the collocate, instead of the corpus size and the
+#'   corpus frequency of the collocate. The node query must match a subset of it.
+#'   See the section on syntactic relations in [collocationAnalysis()].
 #' @param withinSpan         KorAP span specification (see <https://korap.ids-mannheim.de/doc/ql/poliqarp-plus?embedded=true#spans>) for collocations to be searched within. Defaults to `base/s=s`.
 #' @param cacheAs path to an RDS file to keep the result in. If the file exists and records the same call, it is read back instead of contacting the server; otherwise the query is run and its result stored there. Unlike the connection's `cache`, this file belongs to the caller, which is what keeps an analysis reproducible once the corpus has grown or the scores have changed. Defaults to \code{NULL} (no file).
 #'
@@ -73,6 +81,7 @@ setMethod("collocationScoreQuery", "KorAPConnection",
                    observed = NA,
                    ignoreCollocateCase = FALSE,
                    withinSpan = "base/s=s",
+                   reference = NULL,
                    cacheAs = NULL
           ) {
             cacheRecord <- NULL
@@ -122,12 +131,27 @@ setMethod("collocationScoreQuery", "KorAPConnection",
               vc,
               expand = FALSE
             )
-            collocateFrequency <- frequencyQuery(
-              kco,
-              lemmatizeWordQuery(combinations$collocate, lemmatizeCollocateQuery),
-              combinations$vc,
-              expand = FALSE
-            )
+            if (is.null(reference)) {
+              collocateFrequency <- frequencyQuery(
+                kco,
+                lemmatizeWordQuery(combinations$collocate, lemmatizeCollocateQuery),
+                combinations$vc,
+                expand = FALSE
+              )
+              population <- nodeFrequency$total[combinations$vc_index]
+            } else {
+              if (leftContextSize > 0 || rightContextSize > 0) {
+                stop("reference requires leftContextSize = rightContextSize = 0.", call. = FALSE)
+              }
+              collocateFrequency <- frequencyQuery(
+                kco,
+                buildCollocationQuery(reference, combinations$collocate, FALSE, lemmatizeCollocateQuery,
+                                      0, 0, ignoreCollocateCase),
+                combinations$vc,
+                expand = FALSE
+              )
+              population <- frequencyQuery(kco, reference, vc, expand = FALSE)$totalResults[combinations$vc_index]
+            }
             collocationFrequency <- if (is.na(observed[1])) {
               frequencyQuery(kco, query, combinations$vc, expand = FALSE)
             } else {
@@ -159,10 +183,11 @@ setMethod("collocationScoreQuery", "KorAPConnection",
                   ),
                   combinations$vc
                 ),
-              w = leftContextSize + rightContextSize,
+              # a collocate in the focused match takes up its one position
+              w = max(1, leftContextSize + rightContextSize),
               leftContextSize,
               rightContextSize,
-              N = nodeFrequency$total[combinations$vc_index] + smoothingConstant,
+              N = population + smoothingConstant,
               O = as.double(if (is.na(observed[1])) collocationFrequency$totalResults else observed) + smoothingConstant,
               O1 = nodeFrequency$totalResults[combinations$vc_index] + smoothingConstant,
               O2 = collocateFrequency$totalResults + smoothingConstant,
@@ -186,11 +211,6 @@ buildCollocationQuery <- function(                   node,
                                                      ignoreCollocateCase = FALSE,
                                                      withinSpan = "base/s=s"
 ) {
-  if (leftContextSize <= 0 && rightContextSize <= 0) {
-    stop(sprintf("At least one of leftContextSize (=%d) and rightContextSize (=%d) must be > 0", leftContextSize, rightContextSize),
-         call. = FALSE)
-  }
-
   if (lemmatizeNodeQuery) {
     node <- lemmatizeWordQuery(node)
   }
@@ -201,6 +221,12 @@ buildCollocationQuery <- function(                   node,
 
   if (lemmatizeCollocateQuery) {
     collocate <- lemmatizeWordQuery(collocate)
+  }
+
+  # Without any context, the collocate is what the node focuses on, e.g. the
+  # object in focus(1: dependency(spacy/d=oa: {1:[tt/p=NN]}, [tt/l=machen])).
+  if (leftContextSize <= 0 && rightContextSize <= 0) {
+    return(unname(mapply(replaceFocusedClass, node, collocate)))
   }
 
   query <- ""
@@ -224,6 +250,46 @@ buildCollocationQuery <- function(                   node,
   }
 
   query
+}
+
+#' Require a collocate in the class that the focus of a node query selects
+#'
+#' The collocate is added to the conditions of the class, so that the result
+#' matches a subset of what the node query matches: `{1:[tt/p=NN]}` becomes
+#' `{1:[(tt/p=NN) & orth=Fehler]}`.
+#'
+#' @param node query with `focus(n: ...)` around a class `{n: ...}`, or with
+#'   `focus(...)` around an unnumbered class `{...}`, that holds a single token
+#' @param collocate word form, possibly with a flag such as `/i`, or a token query
+#'   such as `[tt/l=Fehler]`
+#' @return the node query with the collocate required in the focused class
+#' @noRd
+replaceFocusedClass <- function(node, collocate) {
+  usage <- paste0("With leftContextSize = rightContextSize = 0, the node query must focus on a class of a single token, ",
+                  "as in focus(1: dependency(spacy/d=oa: {1:[tt/p=NN]}, [tt/l=machen])): ", node)
+  focus <- regmatches(node, regexec("focus\\(\\s*(?:([0-9]+)\\s*:)?", node, perl = TRUE))[[1]]
+  n <- if (length(focus) && nzchar(focus[2])) focus[2] else "1"
+  start <- regexpr(paste0("\\{", n, ":"), node)
+  if (start < 0 && n == "1") start <- regexpr("\\{(?![0-9])", node, perl = TRUE) # {...} is class 1, {0,3} a repetition
+  if (!length(focus) || start < 0) stop(usage, call. = FALSE)
+  chars <- strsplit(node, "")[[1]]
+  depth <- cumsum((chars == "{") - (chars == "}"))
+  end <- which(seq_along(chars) > start & depth == depth[start] - 1)[1]
+  rest <- substring(node, start)
+  prefix <- regmatches(rest, regexpr("\\{[0-9]*:?", rest))
+  content <- trimws(substr(node, start + nchar(prefix), end - 1))
+  # Only a single focused token takes up just the one position that w = 1 assumes.
+  if (!grepl("^(\\[[^][]*\\]|[^][(){}|&\\s]+)$", content, perl = TRUE)) stop(usage, call. = FALSE)
+  condition <- function(token) {
+    if (startsWith(token, "[")) substr(token, 2, nchar(token) - 1) else paste0("orth=", token)
+  }
+  conditions <- condition(content)
+  token <- if (nzchar(conditions)) {
+    paste0("[(", conditions, ") & ", condition(collocate), "]")
+  } else {
+    paste0("[", condition(collocate), "]")
+  }
+  paste0(substr(node, 1, start - 1), prefix, token, "}", substring(node, end + 1))
 }
 
 ignoreCollocateCaseWordQuery <- function(w) {

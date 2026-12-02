@@ -498,6 +498,24 @@ withCachedResults(mode = "offline", {
 })
 ```
 
+### Collocates in syntactic relations
+
+With `leftContextSize = 0` and `rightContextSize = 0`, the collocates are not looked for next to the matches but are what the node query focuses on. Combined with dependency queries, this finds collocates in a syntactic relation, whatever their distance and order. For example, the verbs that take *Sinn* as their object, according to the spaCy annotation:
+
+```r
+KorAPConnection(verbose = TRUE) |> auth() |>
+  collocationAnalysis(
+    "focus(1: dependency(spacy/d=oa: Sinn, {1:[]}))",
+    leftContextSize = 0,
+    rightContextSize = 0,
+    topCollocatesLimit = 20
+  )
+```
+
+In the same way, `focus(1: dependency(spacy/d=oa: {1:[tt/p=NN]}, [tt/l=machen]))` finds the typical objects of *machen*. By default, the scores compare a relation with the corpus as a whole, so that words that are frequent objects of any verb score high with every verb. With `reference = "focus(1: dependency(spacy/d=oa: {1:[tt/p=NN]}, []))"`, they compare the objects of *machen* with the noun objects of all verbs instead, as word sketches do.
+
+The results depend on the parser, and dependency queries take considerably longer than positional ones. Relation labels are decisions of the parser, too: requiring a label that already stands for what you want to find out, such as `cvc` (collocational verb construction) for light verb constructions, presupposes the result and misses the instances that the parser labels otherwise.
+
 ### Comparing collocates across virtual corpora (experimental)
 
 If you pass a *named* vector of virtual corpora as `vc`, `collocationAnalysis` compares the collocates of the node between them and adds a set of comparison columns, labelled with the names you provided:

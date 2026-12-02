@@ -1025,3 +1025,67 @@ test_that("collocationAnalysis writes and reuses its cache file", {
     expect_equal(second, first)
   })
 })
+
+test_that("without context, collocates are required in the focused class", {
+  build <- function(node, collocate, ...) {
+    RKorAPClient:::buildCollocationQuery(node, collocate, leftContextSize = 0, rightContextSize = 0, ...)
+  }
+  expect_equal(
+    build("focus(1: dependency(spacy/d=oa: {1:[tt/p=NN]}, [tt/l=machen]))", c("Sinn", "Fehler")),
+    c("focus(1: dependency(spacy/d=oa: {1:[(tt/p=NN) & orth=Sinn]}, [tt/l=machen]))",
+      "focus(1: dependency(spacy/d=oa: {1:[(tt/p=NN) & orth=Fehler]}, [tt/l=machen]))")
+  )
+  expect_equal(
+    build("focus(1: dependency(spacy/d=nk: {1:[tt/p=NN]}, focus(2: dependency(spacy/d=cvc: {2:in}, [tt/l=setzen]))))", "Kraft"),
+    "focus(1: dependency(spacy/d=nk: {1:[(tt/p=NN) & orth=Kraft]}, focus(2: dependency(spacy/d=cvc: {2:in}, [tt/l=setzen]))))"
+  )
+  expect_equal(build("focus(2: a []{0,3} {2:b} {1:c} d)", "X"), "focus(2: a []{0,3} {2:[(orth=b) & orth=X]} {1:c} d)")
+  expect_equal(build("focus(a []{0,3} {[]})", "X", ignoreCollocateCase = TRUE), "focus(a []{0,3} {[orth=X/i]})")
+  expect_equal(build("focus({[tt/p=NN | tt/p=NE]} b)", "X", lemmatizeCollocateQuery = TRUE),
+               "focus({[(tt/p=NN | tt/p=NE) & tt/l=X]} b)")
+  expect_error(build("Sinn []{0,3} machen", "X"), "must focus on a class of a single token")
+  # w = 1 only holds for one focused token
+  expect_error(build("focus(in {1:[tt/p=ADJA] [tt/p=NN]} setzen)", "X"), "single token")
+})
+
+test_that("without context, the match itself is the collocate", {
+  matches <- data.frame(textSigle = c("A/B/1", "A/B/2"))
+  matches$tokens <- data.frame(left = I(list("in", "in")), match = I(list("Kraft", "Gang")), right = I(list("gesetzt", "gesetzt")))
+  table <- RKorAPClient:::matches2FreqTable(matches, leftContextSize = 0, rightContextSize = 0, verbose = FALSE)
+  expect_setequal(stats::na.omit(table$word), c("Kraft", "Gang"))
+
+  snippet <- '<span class="context-left">in </span><span class="match"><mark>Kraft</mark></span><span class="context-right"> gesetzt</span>'
+  table <- RKorAPClient:::snippet2FreqTable(snippet, leftContextSize = 0, rightContextSize = 0, verbose = FALSE)
+  expect_equal(as.vector(stats::na.omit(table$word)), "Kraft")
+})
+
+test_that("relation scores use corpus-wide or reference marginals", {
+  node <- "focus(1: dependency(spacy/d=oa: {1:[tt/p=NN]}, [tt/l=machen]))"
+  reference <- "focus(1: dependency(spacy/d=oa: {1:[tt/p=NN]}, []))"
+  counts <- c(20, 100, 200, 500, 100)
+  names(counts) <- c(
+    "focus(1: dependency(spacy/d=oa: {1:[(tt/p=NN) & orth=Fehler]}, [tt/l=machen]))", node, "Fehler",
+    reference, "focus(1: dependency(spacy/d=oa: {1:[(tt/p=NN) & orth=Fehler]}, []))"
+  )
+  local_mocked_bindings(frequencyQuery = function(kco, query, vc = "", ...) {
+    stopifnot(all(query %in% names(counts)))
+    tibble::tibble(query = query, totalResults = unname(counts[query]), total = 10000, webUIRequestUrl = "")
+  })
+  kco <- offlineKorapConnection(apiUrl = "https://example.test/")
+  score <- function(..., leftContextSize = 0) {
+    collocationScoreQuery(kco, node, "Fehler", leftContextSize = leftContextSize, rightContextSize = 0,
+                          smoothingConstant = 0, ...)
+  }
+  # how much more often "Fehler" is an object of "machen" than a word of the corpus
+  corpus <- score()
+  expect_equal(c(corpus$O, corpus$O1, corpus$O2, corpus$N, corpus$w, corpus$E), c(20, 100, 200, 10000, 1, 2))
+  expect_equal(corpus$pmi, log2(10))
+  expect_equal(corpus$ll, 61.40, tolerance = 1e-3)
+  # just as often as among the noun objects of all verbs
+  relation <- score(reference = reference)
+  expect_equal(c(relation$O2, relation$N, relation$E), c(100, 500, 20))
+  expect_equal(relation$pmi, 0)
+  expect_equal(relation$ll, 0)
+  expect_equal(relation$logDice, 14 + log2(2 * 20 / (100 + 100)))
+  expect_error(score(reference = reference, leftContextSize = 1), "requires leftContextSize")
+})

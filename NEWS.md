@@ -12,6 +12,13 @@
   single text of virtual corpora, including texts without hits, and **`ec_boxplot()`**
   to plot such distributions, with groups, panels, localized tooltips and
   outliers linked to KorAP.
+- `collocationAnalysis()` with `leftContextSize = 0` and `rightContextSize = 0`
+  takes what the node query focuses on as collocates. With dependency queries such
+  as `focus(1: dependency(spacy/d=oa: {1:[tt/p=NN]}, [tt/l=machen]))`, this finds
+  collocates in a syntactic relation, whatever their distance and order, with
+  exact frequencies. A `reference` query for the population of
+  the collocates, e.g. the objects of all verbs, gives association within the
+  relation instead of relative to the whole corpus.
 - `hc_` plots keep RKorAPClient's colours with highcharter versions that no
   longer set `highcharter.color_palette` (0.12 and later).
 - `textMetadata()` puts each part of a text sigle in its own URL path segment

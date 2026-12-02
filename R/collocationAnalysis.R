@@ -80,6 +80,9 @@ filterByObservedExpectedRatio <- function(result, minObservedExpectedRatio) {
 #' @param queryMissingScores     if TRUE, attempt to retrieve corpus-based association scores for vc/collocate combinations that would otherwise be imputed, by re-querying the KorAP backend without applying the collocate frequency threshold
 #' @param missingScoreQuantile   lower quantile (evaluated per association measure over the pooled result set) that anchors the adaptive floor used for imputing missing scores between virtual corpora; a robust spread is subtracted from this anchor so the imputed values stay at or below the weakest observed scores. Imputed cells are marked in the `imputed*` columns; see the section on interpreting multi-VC comparisons below
 #' @param vcLabel optional label override for the current virtual corpus (used internally when named VC collections are expanded)
+#' @param reference only with `leftContextSize = rightContextSize = 0`: a query for
+#'   the population that the collocates are drawn from, see the section on
+#'   syntactic relations
 #' @param cacheAs path to an RDS file to keep the result in. If the file exists and records the same call, it is read back instead of contacting the server; otherwise the query is run and its result stored there. Unlike the connection's `cache`, this file belongs to the caller, which is what keeps an analysis reproducible once the corpus has grown or the scores have changed. Defaults to \code{NULL} (no file).
 #'
 #'   The analysis parameters are stored alongside the result. If they differ from
@@ -106,6 +109,34 @@ filterByObservedExpectedRatio <- function(result, minObservedExpectedRatio) {
 #'   \item \code{imputed_<label>}: whether the score for that label was imputed rather than observed (see \code{missingScoreQuantile}). \code{n_imputed} counts them, and \code{imputed} is \code{n_imputed > 0}: it describes the node/collocate pair across all labels, not the label of the row it stands in. A row can therefore carry \code{imputed = TRUE} while its own scores are perfectly attested, because the pair is missing from some other virtual corpus - use \code{imputed_<label>} for the row itself. Filter with \code{dplyr::filter(!imputed)} to keep only collocates attested in every compared virtual corpus.
 #'   \item Optional helper columns such as \code{query}, \code{example}, or \code{url} when example retrieval is requested.
 #' }
+#' @section Syntactic relations:
+#' With `leftContextSize = 0` and `rightContextSize = 0`, the collocates are not
+#' looked for next to the matches of the node query but are the matches themselves.
+#' The node query must focus on a class of a single token, for example on the
+#' object of a verb in a dependency query:
+#' `focus(1: dependency(spacy/d=oa: {1:[tt/p=NN]}, [tt/l=machen]))`. For exact
+#' frequencies, each collocate is required in that class in addition to its
+#' conditions, e.g. `{1:[(tt/p=NN) & orth=Fehler]}`. `O1` is the number of matches
+#' of the node query, here of noun objects of *machen*, and the window size `w` is
+#' 1. Collocates are word forms, so that, for example, *macht* and *machen* are
+#' counted separately.
+#'
+#' By default, `N` and `O2` are the corpus size and the corpus frequency of the
+#' collocate, so that the scores measure how much more often a word occurs in the
+#' relation than in the corpus as a whole. A word that is frequent as an object of
+#' any verb thus scores high with every verb. For association within the relation,
+#' as in word sketches, pass a `reference` query for the population the collocates
+#' are drawn from, e.g. `focus(1: dependency(spacy/d=oa: {1:[tt/p=NN]}, []))` for the
+#' noun objects of all verbs. `N` is then the number of its matches and `O2` the
+#' number of those with the collocate. The node query must match a subset of the
+#' reference query.
+#'
+#' Relation labels are decisions of the parser. A query that requires a label
+#' that already stands for what you want to find out, such as `cvc`
+#' (collocational verb construction) for light verb constructions, presupposes
+#' the result and misses the instances the parser labels otherwise: spaCy labels
+#' *in Brand setzen*, for example, as `mo` (modifier) about as often as `cvc`.
+#'
 #' @section Interpreting multi-VC comparisons:
 #'
 #' `r lifecycle::badge("experimental")`
@@ -188,6 +219,25 @@ filterByObservedExpectedRatio <- function(result, minObservedExpectedRatio) {
 #'   )
 #' }
 #'
+#' \dontrun{
+#'
+#' # Verbs that take "Sinn" as their object, according to the spaCy dependencies
+#' KorAPConnection(verbose = TRUE) |>
+#'   collocationAnalysis("focus(1: dependency(spacy/d=oa: Sinn, {1:[]}))",
+#'     leftContextSize = 0, rightContextSize = 0, topCollocatesLimit = 20
+#'   )
+#' }
+#'
+#' \dontrun{
+#'
+#' # Typical noun objects of "machen", compared with the noun objects of all verbs
+#' KorAPConnection(verbose = TRUE) |>
+#'   collocationAnalysis("focus(1: dependency(spacy/d=oa: {1:[tt/p=NN]}, [tt/l=machen]))",
+#'     reference = "focus(1: dependency(spacy/d=oa: {1:[tt/p=NN]}, []))",
+#'     leftContextSize = 0, rightContextSize = 0, topCollocatesLimit = 20
+#'   )
+#' }
+#'
 #' @export
 setMethod(
   "collocationAnalysis", "KorAPConnection",
@@ -216,6 +266,7 @@ setMethod(
            queryMissingScores = FALSE,
            missingScoreQuantile = 0.05,
            vcLabel = NA_character_,
+           reference = NULL,
            cacheAs = NULL,
            ...) {
     word <- frequency <- O <- NULL
@@ -238,6 +289,11 @@ setMethod(
 
     if (lemmatizeNodeQuery) {
       node <- lemmatizeWordQuery(node)
+    }
+
+    # Check the focused class now rather than after sampling the matches.
+    if (leftContextSize <= 0 && rightContextSize <= 0) {
+      for (query in c(node, reference)) replaceFocusedClass(query, "x")
     }
 
     vcNames <- names(vc)
@@ -285,6 +341,7 @@ setMethod(
           queryMissingScores = queryMissingScores,
           collocateFilterRegex = collocateFilterRegex,
           vcLabel = vcLabel,
+          reference = reference,
           ...
         )
       }) |>
@@ -299,6 +356,7 @@ setMethod(
             grid = grid,
             kco = kco,
             ignoreCollocateCase = ignoreCollocateCase,
+            reference = reference,
             ...
           )
         }
@@ -360,6 +418,7 @@ setMethod(
           observed = if (exactFrequencies) NA else candidates$frequency,
           ignoreCollocateCase = ignoreCollocateCase,
           withinSpan = withinSpan,
+          reference = reference,
           ...
         ) |>
           filter(O >= minOccur) |>
@@ -1476,7 +1535,12 @@ matches2FreqTable <- function(matches,
     # would drop it altogether and the anti_join below would not find it
     stopwordsTable <- dplyr::tibble(word = as.character(stopwords))
 
-    left <- tail(unlist(matches$tokens$left[index]), leftContextSize)
+    # Without any context, the (focused) match itself is the collocate.
+    left <- if (leftContextSize <= 0 && rightContextSize <= 0) {
+      unlist(matches$tokens$match[index])
+    } else {
+      tail(unlist(matches$tokens$left[index]), leftContextSize)
+    }
 
     #    cat(paste("left:", left, "\n", collapse=" "))
 
@@ -1568,7 +1632,10 @@ snippet2FreqTable <- function(snippet,
     leftContext <- htmlSpanContent(snippet, '<span class="context-left">(.*)</span><span class="match">')
     rightContext <- htmlSpanContent(snippet, '<span class="context-right">(.*)</span>')
 
-    left <- if (leftContextSize > 0) {
+    left <- if (leftContextSize <= 0 && rightContextSize <= 0) {
+      # without any context, the (focused) match itself is the collocate
+      unlist(str_split(htmlSpanContent(snippet, '<span class="match">(.*)</span><span class="context-right">'), tokenizeRegex))
+    } else if (leftContextSize > 0) {
       tail(unlist(str_split(leftContext, tokenizeRegex)), leftContextSize)
     } else {
       ""

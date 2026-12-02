@@ -19,6 +19,7 @@
   observed = NA,
   ignoreCollocateCase = FALSE,
   withinSpan = "base/s=s",
+  reference = NULL,
   cacheAs = NULL
 )
 }
@@ -37,7 +38,8 @@
 
 \item{leftContextSize}{size of the left context window}
 
-\item{rightContextSize}{size of the right context window}
+\item{rightContextSize}{size of the right context window. If both are 0, the
+collocate is what the node query focuses on, see \code{\link[=collocationAnalysis]{collocationAnalysis()}}.}
 
 \item{scoreFunctions}{named list of score functions of the form function(O1, O2, O, N, E, window_size), see e.g. \link{pmi}}
 
@@ -48,6 +50,14 @@
 \item{ignoreCollocateCase}{logical, set to TRUE if collocate case should be ignored}
 
 \item{withinSpan}{KorAP span specification (see \url{https://korap.ids-mannheim.de/doc/ql/poliqarp-plus?embedded=true#spans}) for collocations to be searched within. Defaults to \code{base/s=s}.}
+
+\item{reference}{only with \code{leftContextSize = rightContextSize = 0}: a query
+for the population that the collocates are drawn from, focusing on a class
+like \code{node}, e.g. \verb{focus(1: dependency(spacy/d=oa: \{1:[tt/p=NN]\}, []))} for the
+noun objects of any verb. \code{N} is then the number of its matches and \code{O2} the
+number of those with the collocate, instead of the corpus size and the
+corpus frequency of the collocate. The node query must match a subset of it.
+See the section on syntactic relations in \code{\link[=collocationAnalysis]{collocationAnalysis()}}.}
 
 \item{cacheAs}{path to an RDS file to keep the result in. If the file exists and records the same call, it is read back instead of contacting the server; otherwise the query is run and its result stored there. Unlike the connection's \code{cache}, this file belongs to the caller, which is what keeps an analysis reproducible once the corpus has grown or the scores have changed. Defaults to \code{NULL} (no file).}
 }
