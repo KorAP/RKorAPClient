@@ -225,6 +225,17 @@ if (requireNamespace("idsThemeR", quietly = TRUE)) idsThemeR::ids_theme_set()
 See [idsThemeR](https://korap.ids-mannheim.de/gerrit/plugins/gitiles/IDS-Mannheim/idsThemeR)
 for how to install it.
 
+`ec_boxplot()` has no Highcharts counterpart. It plots distributions, such as the
+frequencies in single texts from `textFrequencyQuery()`:
+
+```r
+KorAPConnection("https://korap.dnb.de") |>
+  textFrequencyQuery("Himmel",
+    vc = c(Nominees = "award = buchpreis & pubDate in 2020",
+           Others = "award != buchpreis & pubDate in 2020 & textSigle = /.*05/")) |>
+  ec_boxplot(f * 1e6, label, pointLabel = title, ylabel = "IPM")
+```
+
 Run `demo("echarts-example")` for an example. The other Highcharts demos have
 counterparts with names ending in `echarts`, see `demo(package = "RKorAPClient")`.
 

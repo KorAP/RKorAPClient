@@ -7,6 +7,10 @@
   themes with `options(rkorap.echarts.theme = )`. A timeline and zoom buttons can be
   added with echarts4r functions. They need the echarts4r package.
 
+- Added the experimental **`textFrequencyQuery()`** to compute frequencies in every
+  single text of virtual corpora, including texts without hits, and **`ec_boxplot()`**
+  to plot such distributions, with groups, panels, localized tooltips and
+  outliers linked to KorAP.
 - `hc_` plots keep RKorAPClient's colours with highcharter versions that no
   longer set `highcharter.color_palette` (0.12 and later).
 - `textMetadata()` puts each part of a text sigle in its own URL path segment
