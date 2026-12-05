@@ -27,6 +27,10 @@
   without a relation label, now report the server's error and count as failed,
   instead of making `frequencyQuery()` stop with an unrelated error. Such
   responses are no longer cached.
+- Frequencies and corpus statistics are cached by index revision rather than by
+  server address, and `cacheAs` files are used for another address of the same
+  index, with a message. A count therefore needs no recomputing when the same
+  index is reached via an SSH tunnel, a renamed host or a copy of the index.
 - `hc_` plots keep RKorAPClient's colours with highcharter versions that no
   longer set `highcharter.color_palette` (0.12 and later).
 - `textMetadata()` puts each part of a text sigle in its own URL path segment

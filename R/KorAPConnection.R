@@ -465,6 +465,33 @@ retryAfterSeconds <- function(resp, verbose = FALSE) {
 ## quiets concerns of R CMD check re: the .'s that appear in pipelines
 utils::globalVariables(c("."))
 
+#' Key of a cached API response
+#'
+#' Results that the server computes the same for everybody, such as counts
+#' without access rewrite and corpus statistics, belong to the index rather than
+#' to the address it was reached by: an index revision identifies the index from
+#' its segments, so that the same counts are found again via an SSH tunnel, a
+#' renamed host or a copy of the index. Other results keep the full URL and the
+#' access token, as they may depend on the instance's license rules.
+#'
+#' @param kco [KorAPConnection()] object
+#' @param url request URL
+#' @param metadataOnly whether the result is independent of access rights
+#' @return list to use as R.cache key
+#' @noRd
+apiCacheKey <- function(kco, url, metadataOnly) {
+  if (metadataOnly && knownIndexRevision(kco@indexRevision) && startsWith(url, kco@apiUrl)) {
+    list(substring(url, nchar(kco@apiUrl) + 1), kco@indexRevision)
+  } else {
+    list(url, if (!metadataOnly) kco@accessToken, kco@indexRevision)
+  }
+}
+
+# Krill reports "null" for an empty index, which identifies nothing.
+knownIndexRevision <- function(revision) {
+  is.character(revision) && length(revision) == 1 && !is.na(revision) && nzchar(revision) && revision != "null"
+}
+
 #' Internal API call method
 #' @keywords internal
 #' @aliases apiCall
@@ -486,7 +513,7 @@ setMethod("apiCall", "KorAPConnection", function(kco, url, json = TRUE, getHeade
   # their cache (#32). Checked against KorAP with and without token and VPN.
   metadataOnly <- grepl("access-rewrite-disabled=true", url, fixed = TRUE) ||
     startsWith(url, paste0(kco@apiUrl, "statistics?"))
-  cacheKey <- list(url, if (!metadataOnly) kco@accessToken, kco@indexRevision)
+  cacheKey <- apiCacheKey(kco, url, metadataOnly)
 
   # Handle caching if enabled
   if (cache) {
@@ -494,6 +521,10 @@ setMethod("apiCall", "KorAPConnection", function(kco, url, json = TRUE, getHeade
     # shortcut: entries written before #32 still carry the token; drop with the next cacheGeneration
     if (is.null(result) && metadataOnly && !is.null(kco@accessToken)) {
       result <- R.cache::loadCache(dir = KorAPCacheSubDir(), key = list(url, kco@accessToken, kco@indexRevision))
+    }
+    # shortcut: entries written before the cache followed the index revision; drop with the next cacheGeneration
+    if (is.null(result) && metadataOnly) {
+      result <- R.cache::loadCache(dir = KorAPCacheSubDir(), key = list(url, NULL, kco@indexRevision))
     }
     # an error response that earlier versions cached is requested again
     if (is.list(result) && !is.null(result$errors)) result <- NULL

@@ -124,8 +124,9 @@ cacheAsRecord <- function(frame, dots, kco, ignore = character()) {
     dots = dots,
     # reusing one cache file for two KorAP instances is a mistake worth catching
     apiUrl = kco@apiUrl,
-    # recorded for reference only, deliberately not compared: corpus updates
-    # should not invalidate a deliberately kept result
+    # Not compared as such, since corpus updates should not invalidate a
+    # deliberately kept result. It only recognizes the same index behind
+    # another address, such as an SSH tunnel.
     indexRevision = kco@indexRevision
   )
 }
@@ -197,7 +198,7 @@ cacheAsRejectionReason <- function(stored, current) {
   if (!identical(stored$dots, current$dots)) {
     differing <- c(differing, "...")
   }
-  if (!identical(stored$apiUrl, current$apiUrl)) {
+  if (!identical(stored$apiUrl, current$apiUrl) && !sameIndex(stored, current)) {
     differing <- c(differing, "KorAP instance")
   }
 
@@ -206,6 +207,12 @@ cacheAsRejectionReason <- function(stored, current) {
   } else {
     sprintf("was created with different parameters (%s)", paste(differing, collapse = ", "))
   }
+}
+
+# The index revision identifies the index from its segments, so that a file
+# computed via another address of the same index, such as an SSH tunnel, fits.
+sameIndex <- function(stored, current) {
+  knownIndexRevision(stored$indexRevision) && identical(stored$indexRevision, current$indexRevision)
 }
 
 #' Vouch for a cacheAs file that an older version wrote
@@ -328,6 +335,10 @@ readCacheAs <- function(cacheAs, kco, record, what) {
 
   reason <- cacheAsRejectionReason(stored, record)
   if (is.null(reason)) {
+    if (!is.null(stored$apiUrl) && !identical(stored$apiUrl, record$apiUrl)) {
+      message(sprintf("Cache file '%s' was computed via %s, which serves the same index (revision %s) as %s.",
+        cacheAs, stored$apiUrl, record$indexRevision, record$apiUrl))
+    }
     log_info(kco@verbose, sprintf("Loading %s from cache: %s\n", what, cacheAs))
     return(cached)
   }
