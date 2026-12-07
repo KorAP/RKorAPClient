@@ -80,7 +80,7 @@
     {
       "request": {
         "method": "GET",
-        "uri": "https://korap.example.invalid/api/v1.0/corpus/WORK/2023/00001/p1001-1002?foundry=marmot"
+        "uri": "https://korap.example.invalid/api/v1.0/corpus/WORK/2023/00001/p1001-1002?foundry=marmot&spans=true"
       },
       "response": {
         "status": 200,

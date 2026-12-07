@@ -68,7 +68,7 @@
     {
       "request": {
         "method": "GET",
-        "uri": "https://korap.example.invalid/api/v1.0/corpus/TEST/2023/00001/p2001-2002x_fixture?foundry=tt"
+        "uri": "https://korap.example.invalid/api/v1.0/corpus/TEST/2023/00001/p2001-2002x_fixture?foundry=tt&spans=true"
       },
       "response": {
         "status": 200,

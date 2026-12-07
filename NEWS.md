@@ -27,6 +27,11 @@
   without a relation label, now report the server's error and count as failed,
   instead of making `frequencyQuery()` stop with an unrelated error. Such
   responses are no longer cached.
+- `fetchAnnotations()` also fetches span annotations, such as named entities
+  (`corenlp/ne`) or direct speech (`qm/speech`), and accepts several foundries,
+  e.g. `foundry = c("tt", "qm", "corenlp")`. Layers other than lemma, POS and
+  morphology get columns named after them, e.g. `ne` and `speech`, with the value
+  of the span for each token it covers.
 - Frequencies and corpus statistics are cached by index revision rather than by
   server address, and `cacheAs` files are used for another address of the same
   index, with a message. A count therefore needs no recomputing when the same

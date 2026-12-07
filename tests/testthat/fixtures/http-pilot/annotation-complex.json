@@ -68,7 +68,7 @@
     {
       "request": {
         "method": "GET",
-        "uri": "https://korap.example.invalid/api/v1.0/corpus/TEST/2023/00101/p2001-2006x_fixture?foundry=tt"
+        "uri": "https://korap.example.invalid/api/v1.0/corpus/TEST/2023/00101/p2001-2006x_fixture?foundry=tt&spans=true"
       },
       "response": {
         "status": 200,
@@ -84,7 +84,7 @@
     {
       "request": {
         "method": "GET",
-        "uri": "https://korap.example.invalid/api/v1.0/corpus/TEST/2023/00102/p2002-2007x_fixture?foundry=tt"
+        "uri": "https://korap.example.invalid/api/v1.0/corpus/TEST/2023/00102/p2002-2007x_fixture?foundry=tt&spans=true"
       },
       "response": {
         "status": 200,

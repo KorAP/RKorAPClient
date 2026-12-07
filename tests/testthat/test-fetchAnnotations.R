@@ -515,3 +515,54 @@ test_that("initializes NA vectors when apiCall errors", {
   expect_true(is_na_or_empty(q2@collectedMatches$atokens$match[[1]]))
   expect_true(is_na_or_empty(q2@collectedMatches$atokens$right[[1]]))
 })
+
+test_that("span annotations get one column per layer and the request asks for spans", {
+  if (!isClass("DummyKCO_Spans")) setClass('DummyKCO_Spans', slots = c(apiUrl='character', verbose='logical'))
+  requested <- NULL
+  # Shaped like a DeLiKo response for foundry=tt&foundry=qm&foundry=corenlp&spans=true
+  snippet <- paste0(
+    '<span class="context-left"></span><span class="match"><mark>',
+    '<span title="qm/speech:direct"><span title="tt/l:„"><span title="tt/p:$(">„</span></span>',
+    '<span title="tt/l:Hallo"><span title="tt/p:ITJ">Hallo</span></span>',
+    '<span title="tt/l:“"><span title="tt/p:$(">“</span></span></span></mark> ',
+    '<span title="corenlp/ne:PER"><span title="corenlp/ne:PER"><span title="tt/l:Kaspar"><span title="tt/p:NE">Kaspar</span></span></span> ',
+    '<span title="corenlp/ne:PER"><span title="tt/l:Hauser"><span title="tt/p:NE">Hauser</span></span></span></span> ',
+    '<span title="tt/l:lachen"><span title="tt/p:VVFIN">lacht</span></span></span><span class="context-right"></span>')
+  setMethod('apiCall', 'DummyKCO_Spans', function(kco, url, json = TRUE, getHeaders = FALSE, cache = FALSE, timeout = 10, verbose = FALSE) {
+    requested <<- url
+    list(snippet = snippet)
+  })
+  kco <- new('DummyKCO_Spans', apiUrl = 'http://dummy/', verbose = FALSE)
+  df <- data.frame(textSigle = 'A/B/C', matchStart = 1, matchEnd = 4, matchID = 'match-A/B/C-p1-4', stringsAsFactors = FALSE)
+  q <- fetchAnnotations(KorAPQuery(korapConnection = kco, collectedMatches = df),
+    foundry = c("tt", "qm", "corenlp"), verbose = FALSE)
+  m <- q@collectedMatches
+
+  expect_equal(requested, "http://dummy/corpus/A/B/C/p1-4?foundry=tt&foundry=qm&foundry=corenlp&spans=true")
+  expect_equal(m$atokens$match[[1]], c("„", "Hallo", "“"))
+  expect_equal(m$atokens$right[[1]], c("Kaspar", "Hauser", "lacht"))
+  expect_equal(m$speech$match[[1]], rep("direct", 3))
+  expect_equal(m$speech$right[[1]], rep(NA_character_, 3))
+  expect_equal(m$ne$right[[1]], c("PER", "PER", NA))
+  expect_equal(m$pos$right[[1]], c("NE", "NE", "VVFIN"))
+  expect_error(fetchAnnotations(q, foundry = character(0)), "foundry")
+})
+
+test_that("matches without a layer get NA for each token in its column", {
+  if (!isClass("DummyKCO_SpanRows")) setClass('DummyKCO_SpanRows', slots = c(apiUrl='character', verbose='logical'))
+  setMethod('apiCall', 'DummyKCO_SpanRows', function(kco, url, json = TRUE, getHeaders = FALSE, cache = FALSE, timeout = 10, verbose = FALSE) {
+    ne <- if (grepl("p1-2", url)) ' title="corenlp/ne:LOC"' else ''
+    list(snippet = paste0('<span class="context-left"></span><span class="match"><mark><span', ne,
+      '><span title="tt/p:NE">Bonn</span></span></mark> <span title="tt/p:VVFIN">ruft</span></span>',
+      '<span class="context-right"></span>'))
+  })
+  kco <- new('DummyKCO_SpanRows', apiUrl = 'http://dummy/', verbose = FALSE)
+  df <- data.frame(textSigle = c('A/B/C', 'A/B/D'), matchStart = c(1, 3), matchEnd = c(2, 4),
+    matchID = c('match-A/B/C-p3-4', 'match-A/B/D-p1-2'), stringsAsFactors = FALSE)
+  m <- fetchAnnotations(KorAPQuery(korapConnection = kco, collectedMatches = df),
+    foundry = c("tt", "corenlp"), verbose = FALSE)@collectedMatches
+  expect_equal(m$ne$match[[1]], NA_character_)
+  expect_equal(m$ne$right[[1]], NA_character_)
+  expect_equal(m$ne$match[[2]], "LOC")
+  expect_equal(m$ne$right[[2]], NA_character_)
+})

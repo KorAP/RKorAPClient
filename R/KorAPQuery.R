@@ -885,6 +885,12 @@ collapse_features <- function(values) {
   paste(unique_values, collapse = "|")
 }
 
+# spans=true makes the server include span annotations, like named entities.
+annotation_request_url <- function(base_url, foundry) {
+  httr2::url_modify(base_url, query = c(as.list(stats::setNames(foundry, rep("foundry", length(foundry)))),
+    spans = "true"))
+}
+
 # Extract token-level annotations from a DOM node
 collect_token_annotations <- function(parent_node) {
   if (inherits(parent_node, "xml_missing")) {
@@ -893,7 +899,8 @@ collect_token_annotations <- function(parent_node) {
       token = character(0),
       lemma = character(0),
       pos = character(0),
-      morph = character(0)
+      morph = character(0),
+      layers = list()
     ))
   }
 
@@ -905,7 +912,8 @@ collect_token_annotations <- function(parent_node) {
       token = character(0),
       lemma = character(0),
       pos = character(0),
-      morph = character(0)
+      morph = character(0),
+      layers = list()
     ))
   }
 
@@ -913,6 +921,7 @@ collect_token_annotations <- function(parent_node) {
   lemmas <- character(0)
   pos_tags <- character(0)
   morph_tags <- character(0)
+  other_values <- list()
   kept_nodes <- list()
 
   for (idx in seq_along(leaf_nodes)) {
@@ -938,14 +947,27 @@ collect_token_annotations <- function(parent_node) {
     lemmas <- c(lemmas, collapse_features(lemma_values))
     pos_tags <- c(pos_tags, collapse_features(pos_values))
     morph_tags <- c(morph_tags, collapse_features(morph_values))
+
+    # Other layers, e.g. corenlp/ne:PER or qm/speech:direct. A span annotation
+    # is an ancestor of all its tokens, so each of them gets its value.
+    other <- feature_pieces[grepl("^[^/:]+/[^/:]+:", feature_pieces) & !grepl("^[^/:]+/[lpm]:", feature_pieces)]
+    other_layers <- sub("^[^/:]+/([^/:]+):.*$", "\\1", other)
+    other_values[[length(other_values) + 1]] <- vapply(split(sub("^[^:]*:", "", other), other_layers),
+      collapse_features, "")
   }
+
+  layer_names <- unique(unlist(lapply(other_values, names)))
+  layers <- lapply(stats::setNames(layer_names, layer_names), function(layer) {
+    vapply(other_values, function(values) if (layer %in% names(values)) values[[layer]] else NA_character_, "")
+  })
 
   list(
     node = kept_nodes,
     token = tokens,
     lemma = lemmas,
     pos = pos_tags,
-    morph = morph_tags
+    morph = morph_tags,
+    layers = layers
   )
 }
 
@@ -1098,19 +1120,23 @@ parse_xml_annotations_structured <- function(xml_snippet) {
     right = subset_by_section(morph_tags, "right")
   )
 
-  list(
+  c(list(
     atokens = atokens,
     lemma = lemma,
     pos = pos,
     morph = morph
-  )
+  ), lapply(token_info$layers, function(values) list(
+    left = subset_by_section(values, "left"),
+    match = subset_by_section(values, "match"),
+    right = subset_by_section(values, "right")
+  )))
 }
 
 #' Fetch annotations for all collected matches
 #'
 #' `r lifecycle::badge("experimental")`
 #'
-#' **`fetchAnnotations`** fetches annotations (only token annotations, for now)
+#' **`fetchAnnotations`** fetches token and span annotations
 #' for all matches in the `@collectedMatches` slot
 #' of a KorAPQuery object and adds annotation columns directly to the `@collectedMatches`
 #' data frame. The method uses the `matchID` from collected matches.
@@ -1125,12 +1151,21 @@ parse_xml_annotations_structured <- function(xml_snippet) {
 #' - `morph`: data frame with `left`, `match`, `right` columns, each containing list vectors of morphological tags
 #' - `atokens`: data frame with `left`, `match`, `right` columns, each containing list vectors of token text (from annotations)
 #' - `annotation_snippet`: original XML snippet from the annotation API
+#' - one further column for each other annotation layer, named after the layer, e.g.
+#'   `ne` for named entities (`corenlp/ne`) or `speech` for direct speech (`qm/speech`).
+#'   Span annotations are given for each token they cover: every token of a
+#'   direct speech gets `direct`. Adjacent spans with the same value, like two
+#'   adjacent person names, are thus not told apart.
+#'
+#' Foundries that only annotate spans, like `qm`, have no token boundaries of
+#' their own: combine them with a token foundry, e.g. `foundry = c("tt", "qm")`.
 #'
 #' @family corpus search functions
 #' @concept Annotations
 #'
 #' @param kqo object obtained from [corpusQuery()] with collected matches. Note: the original corpus query should have `metadataOnly = FALSE` for annotation parsing to work.
-#' @param foundry string specifying the foundry to use for annotations (default: "tt" for TreeTagger)
+#' @param foundry character vector of the foundries to fetch annotations from (default: "tt" for TreeTagger),
+#'   e.g. `c("tt", "corenlp")` for TreeTagger tags and CoreNLP named entities
 #' @param overwrite logical; if TRUE, re-fetch and replace any existing
 #'   annotation columns. If FALSE (default), only add missing annotation layers
 #'   and preserve already fetched ones (e.g., keep POS/lemma from a previous
@@ -1181,6 +1216,15 @@ parse_xml_annotations_structured <- function(xml_snippet) {
 #'   fetchNext(maxFetch = 10) |>
 #'   fetchAnnotations(foundry = "marmot")
 #' q@collectedMatches$pos$left[1] # POS tags for the left context of the first match
+#'
+#' # Span annotations: direct speech and named entities in DeLiKo@DNB
+#' q <- KorAPConnection("https://korap.dnb.de") |>
+#'   auth() |>
+#'   corpusQuery("<qm/speech=direct>", metadataOnly = FALSE) |>
+#'   fetchNext(maxFetch = 10) |>
+#'   fetchAnnotations(foundry = c("tt", "qm", "corenlp"))
+#' q@collectedMatches$speech$right[[1]] # "direct" for each token of a direct speech after the match
+#' q@collectedMatches$ne$match[[1]] # e.g. "PER" for each token of a person name in the match
 #' }
 #' @export
 setMethod("fetchAnnotations", "KorAPQuery", function(kqo,
@@ -1193,8 +1237,13 @@ setMethod("fetchAnnotations", "KorAPQuery", function(kqo,
 		return(kqo)
 	}
 
+  if (!is.character(foundry) || length(foundry) == 0 || anyNA(foundry) || !all(nzchar(foundry))) {
+    stop("foundry must be a character vector of foundry names, e.g. c(\"tt\", \"corenlp\").", call. = FALSE)
+  }
+
   df <- kqo@collectedMatches
   kco <- kqo@korapConnection
+  original_columns <- colnames(df)
 
   # Initialize annotation columns as data frames (like tokens field)
   # Create the structure more explicitly to avoid assignment issues
@@ -1277,14 +1326,14 @@ setMethod("fetchAnnotations", "KorAPQuery", function(kqo,
         match_path <- gsub("-p(\\d+-\\d+.*)", "/p\\1", doc_path_with_pos_and_encryption)
         # Use httr2 to construct URL safely
         base_url <- paste0(kco@apiUrl, "corpus/", match_path)
-        req <- httr2::url_modify(base_url, query = list(foundry = foundry))
+        req <- annotation_request_url(base_url, foundry)
       } else {
         # If regex fails, fall back to the old method with httr2
         # Format numbers to avoid scientific notation
         match_start <- format(df$matchStart[i], scientific = FALSE)
         match_end <- format(df$matchEnd[i], scientific = FALSE)
         base_url <- paste0(kco@apiUrl, "corpus/", df$textSigle[i], "/", "p", match_start, "-", match_end)
-        req <- httr2::url_modify(base_url, query = list(foundry = foundry))
+        req <- annotation_request_url(base_url, foundry)
       }
     } else {
       # Fallback to the old method with httr2
@@ -1292,7 +1341,7 @@ setMethod("fetchAnnotations", "KorAPQuery", function(kqo,
       match_start <- format(df$matchStart[i], scientific = FALSE)
       match_end <- format(df$matchEnd[i], scientific = FALSE)
       base_url <- paste0(kco@apiUrl, "corpus/", df$textSigle[i], "/", "p", match_start, "-", match_end)
-      req <- httr2::url_modify(base_url, query = list(foundry = foundry))
+      req <- annotation_request_url(base_url, foundry)
     }
 
     tryCatch({
@@ -1337,6 +1386,17 @@ setMethod("fetchAnnotations", "KorAPQuery", function(kqo,
               df$atokens$left[i] <- list(parsed_annotations$atokens$left)
               df$atokens$match[i] <- list(parsed_annotations$atokens$match)
               df$atokens$right[i] <- list(parsed_annotations$atokens$right)
+            }
+
+            # Further layers (e.g. ne, speech) get columns named after the layer.
+            for (layer in setdiff(names(parsed_annotations), annotation_types)) {
+              if (layer %in% names(df) && !is.data.frame(df[[layer]])) next
+              if (!layer %in% names(df)) df[[layer]] <- create_annotation_df(empty_char_list)
+              if (overwrite || !layer %in% original_columns || is_empty_annotation_row(df[[layer]], i)) {
+                df[[layer]]$left[i] <- list(parsed_annotations[[layer]]$left)
+                df[[layer]]$match[i] <- list(parsed_annotations[[layer]]$match)
+                df[[layer]]$right[i] <- list(parsed_annotations[[layer]]$right)
+              }
             }
           }, error = function(assign_error) {
             # Set empty character vectors on assignment error using list assignment
@@ -1448,6 +1508,17 @@ setMethod("fetchAnnotations", "KorAPQuery", function(kqo,
         df$annotation_snippet[[i]] <- NA
       }
     })
+  }
+
+  # A new layer column, e.g. ne, gets NA for each token of matches without that layer.
+  new_layers <- setdiff(names(df)[vapply(df, is.data.frame, NA)], c(annotation_types, original_columns))
+  for (layer in new_layers) {
+    for (i in seq_len(nrows)) {
+      if (!is_empty_annotation_row(df[[layer]], i)) next
+      for (section in c("left", "match", "right")) {
+        df[[layer]][[section]][i] <- list(rep(NA_character_, length(df$atokens[[section]][[i]])))
+      }
+    }
   }
 
   # Validate data frame structure before assignment

@@ -643,6 +643,17 @@ View(cbind(q@collectedMatches[c("textSigle", "snippet")],
 
 The annotations are stored in `q@collectedMatches$pos`, `q@collectedMatches$morph`, and `q@collectedMatches$lemma` (for foundries that contain lemma annotations, like `tt`, but not `marmot`).
 
+Span annotations, such as named entities or direct speech, can be fetched as well. Each further layer gets a column named after it, with the value of the span for each token it covers. Foundries that only annotate spans, like `qm`, should be combined with a token foundry. For example, in [DeLiKo@DNB](https://korap.dnb.de):
+
+```R
+q <- KorAPConnection("https://korap.dnb.de") |>
+  auth() |>
+  corpusQuery("<qm/speech=direct>", metadataOnly = FALSE) |>
+  fetchNext(maxFetch = 10) |>
+  fetchAnnotations(foundry = c("tt", "qm", "corenlp"))
+q@collectedMatches$ne$match[[1]]
+```
+
 Small workflows you may find useful:
 
 ```r

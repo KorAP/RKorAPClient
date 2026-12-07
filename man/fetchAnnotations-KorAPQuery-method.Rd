@@ -14,7 +14,8 @@
 \arguments{
 \item{kqo}{object obtained from \code{\link[=corpusQuery]{corpusQuery()}} with collected matches. Note: the original corpus query should have \code{metadataOnly = FALSE} for annotation parsing to work.}
 
-\item{foundry}{string specifying the foundry to use for annotations (default: "tt" for TreeTagger)}
+\item{foundry}{character vector of the foundries to fetch annotations from (default: "tt" for TreeTagger),
+e.g. \code{c("tt", "corenlp")} for TreeTagger tags and CoreNLP named entities}
 
 \item{overwrite}{logical; if TRUE, re-fetch and replace any existing
 annotation columns. If FALSE (default), only add missing annotation layers
@@ -35,7 +36,7 @@ The original XML snippet for each match is also stored in \code{annotation_snipp
 \ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#experimental}{\figure{lifecycle-experimental.svg}{options: alt='[Experimental]'}}}{\strong{[Experimental]}}
 }
 \details{
-\strong{\code{fetchAnnotations}} fetches annotations (only token annotations, for now)
+\strong{\code{fetchAnnotations}} fetches token and span annotations
 for all matches in the \verb{@collectedMatches} slot
 of a KorAPQuery object and adds annotation columns directly to the \verb{@collectedMatches}
 data frame. The method uses the \code{matchID} from collected matches.
@@ -51,7 +52,15 @@ The method parses XML snippet annotations and adds linguistic columns to the dat
 \item \code{morph}: data frame with \code{left}, \code{match}, \code{right} columns, each containing list vectors of morphological tags
 \item \code{atokens}: data frame with \code{left}, \code{match}, \code{right} columns, each containing list vectors of token text (from annotations)
 \item \code{annotation_snippet}: original XML snippet from the annotation API
+\item one further column for each other annotation layer, named after the layer, e.g.
+\code{ne} for named entities (\code{corenlp/ne}) or \code{speech} for direct speech (\code{qm/speech}).
+Span annotations are given for each token they cover: every token of a
+direct speech gets \code{direct}. Adjacent spans with the same value, like two
+adjacent person names, are thus not told apart.
 }
+
+Foundries that only annotate spans, like \code{qm}, have no token boundaries of
+their own: combine them with a token foundry, e.g. \code{foundry = c("tt", "qm")}.
 }
 \examples{
 \dontrun{
@@ -91,6 +100,15 @@ q <- KorAPConnection() |>
   fetchNext(maxFetch = 10) |>
   fetchAnnotations(foundry = "marmot")
 q@collectedMatches$pos$left[1] # POS tags for the left context of the first match
+
+# Span annotations: direct speech and named entities in DeLiKo@DNB
+q <- KorAPConnection("https://korap.dnb.de") |>
+  auth() |>
+  corpusQuery("<qm/speech=direct>", metadataOnly = FALSE) |>
+  fetchNext(maxFetch = 10) |>
+  fetchAnnotations(foundry = c("tt", "qm", "corenlp"))
+q@collectedMatches$speech$right[[1]] # "direct" for each token of a direct speech after the match
+q@collectedMatches$ne$match[[1]] # e.g. "PER" for each token of a person name in the match
 }
 }
 \seealso{
