@@ -267,6 +267,7 @@ test_that("rendered ECharts plots are safe, localized, clickable and switchable"
   axisTexts <- unlist(evaluate("[...document.querySelectorAll('.echarts4r svg text')].map(t => t.textContent)"))
   expect_true("2020" %in% axisTexts)
   expect_false("2025" %in% axisTexts)
+  expect_true("Jahr" %in% axisTexts)
 
   # A timeline has its own room below the axis labels and above the legend.
   render(ec_freq_by_year_ci(years) |> echarts4r::e_datazoom(start = 25, end = 75) |>

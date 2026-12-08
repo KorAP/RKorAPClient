@@ -39,6 +39,10 @@ function () {
   if (spec.kind === 'dispersion' && chart.options.title.text === spec.title) {
     changes.title = { text: escape(text.dispersionTitle()) };
   }
+  // A title for the time axis, unless one was set
+  var timeAxis = chart.xAxis[0];
+  if (spec.kind === 'year' && timeAxis && !(timeAxis.options.title && timeAxis.options.title.text))
+    timeAxis.update({ title: { text: de ? 'Jahr' : 'Year' } }, false);
   var valueAxis = chart.yAxis[0];
   if (valueAxis) {
     var axisChanges = {};

@@ -58,8 +58,11 @@ function (el, x, spec, korapChartText) {
     aside += zoom.width + 14;
     return zoom;
   });
+  // The time axis gets a title like the value axis, with room below its labels.
+  var yearTitle = spec.locale.kind === 'year' ? 16 : 0;
+  if (yearTitle) Object.assign(option.xAxis, { name: text.de ? 'Jahr' : 'Year', nameLocation: 'middle', nameGap: 28 });
   grids.forEach(function (grid) {
-    grid.bottom += below ? below + (horizontal ? 20 : 0) : 0;
+    grid.bottom += (below ? below + (horizontal ? 20 : 0) : 0) + yearTitle;
     grid.right += aside;
   });
   var valueAxisType = horizontal ? 'xAxis' : 'yAxis';

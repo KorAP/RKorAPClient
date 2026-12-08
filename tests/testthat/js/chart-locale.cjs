@@ -14,7 +14,8 @@ function merge(target, source) {
 function chartModel(widget) {
   const options = merge(merge({title:{text:null},caption:{text:null}}, widget.theme), widget.hc_opts);
   const chart = {options, xAxis:[], yAxis:[], series:[], redraw(){}, update(change){merge(options, change);}};
-  const x = {categories:options.xAxis.categories || [], setCategories(c){this.categories=c;}};
+  const x = {options:options.xAxis, categories:options.xAxis.categories || [], setCategories(c){this.categories=c;},
+    update(change){merge(this.options, change);}};
   chart.xAxis = [x];
   chart.yAxis = [{options:options.yAxis, update(change){merge(this.options, change);}}];
   chart.series = options.series.map((raw, index) => {
@@ -59,6 +60,9 @@ assert.match(text,/Gesamthäufigkeit der Varianten: 100/);
 assert.doesNotMatch(text,/Korpusgröße/);
 assert.doesNotMatch(text,/IPM/);
 de = localized('year',['de']);
+assert.equal(de.xAxis[0].options.title.text,'Jahr');
+assert.equal(localized('year',['en']).xAxis[0].options.title.text,'Year');
+assert.notEqual((localized('frequency',['de']).xAxis[0].options.title || {}).text,'Jahr');
 assert.match(de.series[0].data[0].tooltipText,/Konfidenzintervall/);
 assert.match(de.series[0].data[0].tooltipText,/Korpusgröße/);
 de = localized('dispersion',['de']);

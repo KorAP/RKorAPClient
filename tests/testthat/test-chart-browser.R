@@ -87,6 +87,10 @@ test_that("rendered tooltips include corpus headers and use the intended palette
   })()")
   expect_true(startsWith(text, "2023"), info = text)
   expect_identical(evaluate("Highcharts.charts.find(Boolean).series[2].graph.attr('stroke')"), "#FF7F0E")
+  # The time axis has a title, unless one was set.
+  expect_identical(evaluate("Highcharts.charts.find(Boolean).xAxis[0].axisTitle.textStr"), "Year")
+  render(hc_freq_by_year_ci(d) |> highcharter::hc_xAxis(title = list(text = "Publication year")))
+  expect_identical(evaluate("Highcharts.charts.find(Boolean).xAxis[0].axisTitle.textStr"), "Publication year")
 
   lemmas <- c("zutiefst", "präzise", "entscheidend", "unterstreichen", "zeigen")
   multi <- suppressWarnings(ci(data.frame(query = rep(lemmas, each = 2),
