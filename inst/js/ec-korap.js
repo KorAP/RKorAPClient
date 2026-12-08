@@ -51,11 +51,22 @@ function (el, x, spec, korapChartText) {
   });
   // A vertical slider that was not placed explicitly gets its own room right of the plot.
   var aside = 0;
+  // Box plot panels have percentage positions and widths, rather than right margins.
+  // Keep their sliders and reserved space proportional so they also fit after resizing.
+  var panels = grids.every(function (grid) { return typeof grid.width === 'string' && /%$/.test(grid.width); });
+  var percent = function (px) { return 100 * px / Math.max(width, 1) + '%'; };
   if (theirs.dataZoom) theirs.dataZoom = theirs.dataZoom.map(function (zoom) {
     if ((zoom.type || 'slider') !== 'slider' || !(zoom.orient === 'vertical' || zoom.yAxisIndex !== undefined) ||
         zoom.left !== undefined || zoom.right !== undefined) return zoom;
     zoom = Object.assign({ width: 22 }, zoom, { right: aside + 10 });
-    aside += zoom.width + 14;
+    var sliderWidth = typeof zoom.width === 'string' && /%$/.test(zoom.width) ?
+      parseFloat(zoom.width) * width / 100 : Number(zoom.width);
+    if (!isFinite(sliderWidth)) sliderWidth = 22;
+    aside += sliderWidth + 14;
+    if (panels) {
+      zoom.width = percent(sliderWidth);
+      zoom.right = percent(zoom.right);
+    }
     return zoom;
   });
   // The time axis gets a title like the value axis, with room below its labels.
@@ -63,8 +74,16 @@ function (el, x, spec, korapChartText) {
   if (yearTitle) Object.assign(option.xAxis, { name: text.de ? 'Jahr' : 'Year', nameLocation: 'middle', nameGap: 28 });
   grids.forEach(function (grid) {
     grid.bottom += (below ? below + (horizontal ? 20 : 0) : 0) + yearTitle;
-    grid.right += aside;
+    if (aside && !panels) grid.right += aside;
   });
+  if (aside && panels) {
+    var available = Math.max(0, 1 - aside / Math.max(width, 1));
+    grids.forEach(function (grid) {
+      grid.left = parseFloat(grid.left) * available + '%';
+      grid.width = parseFloat(grid.width) * available + '%';
+    });
+    option.title.slice(2).forEach(function (title) { title.left = parseFloat(title.left) * available + '%'; });
+  }
   var valueAxisType = horizontal ? 'xAxis' : 'yAxis';
   [].concat(option[valueAxisType]).forEach(function (valueAxis, index) {
     if (String(valueAxis.name).toLowerCase() === 'ipm') valueAxis.name = 'IPM';
@@ -72,9 +91,21 @@ function (el, x, spec, korapChartText) {
     if (!horizontal) Object.assign(valueAxis, { nameLocation: 'middle', nameGap: 15, nameMoveOverlap: true });
     valueAxis.axisLabel = { hideOverlap: grids.length > 1, formatter: function (v) {
       // A zoomed axis ends between steps: leave such an end, e.g. 43.71, unlabelled.
-      var scale = chart.getModel().getComponent(valueAxisType, index).axis.scale;
-      var extent = scale.getExtent(), step = v / scale.getInterval();
-      if ((v === extent[0] || v === extent[1]) && Math.abs(step - Math.round(step)) > 1e-6) return '';
+      var model = chart.getModel(), scale = model.getComponent(valueAxisType, index).axis.scale;
+      if (scale.type === 'interval') {
+        var extent = scale.getExtent(), step = v / scale.getInterval();
+        if ((v === extent[0] || v === extent[1]) && Math.abs(step - Math.round(step)) > 1e-6) {
+          var zoomed = false;
+          model.eachComponent('dataZoom', function (zoom) {
+            zoom.eachTargetAxis(function (dim, i) {
+              if (dim !== valueAxisType[0] || i !== index) return;
+              var proxy = zoom.getAxisProxy(dim, i), range = proxy && proxy.getDataPercentWindow();
+              if (range && (range[0] > 0 || range[1] < 100)) zoomed = true;
+            });
+          });
+          if (zoomed) return '';
+        }
+      }
       return spec.unit === '%' ? text.percent(v) : text.number(v) + (spec.unit ? ' ' + spec.unit : ''); } };
   });
   if (spec.categories && !horizontal) [].concat(option.xAxis).forEach(function (axis) {
@@ -97,10 +128,26 @@ function (el, x, spec, korapChartText) {
       lang: text.de ? ['Daten', 'Schließen', ''] : ['Data', 'Close', ''] }
   };
   if (spec.locale.kind === 'year') {
-    // no label for the end of a zoomed axis that is within a year
+    // Leave the regular year ticks in place, without an extra label at an
+    // irregular end of the axis. In particular, keep both labels on a one-year
+    // interval. A caller can still choose showMaxLabel explicitly.
+    var userYearLabels = ([].concat(theirs.xAxis || {})[0] || {}).axisLabel || {};
     option.xAxis.axisLabel.formatter = function (v) {
       var d = new Date(v);
-      return d.getMonth() || d.getDate() > 1 ? '' : String(d.getFullYear());
+      if (d.getMonth() || d.getDate() > 1) return '';
+      if (userYearLabels.showMaxLabel === undefined) {
+        var scale = chart.getModel().getComponent('xAxis', 0).axis.scale;
+        if (v === scale.getExtent()[1]) {
+          var years = scale.getTicks().filter(function (tick) {
+            var date = new Date(tick.value);
+            return tick.value < v && date.getMonth() === 0 && date.getDate() === 1;
+          }).map(function (tick) { return new Date(tick.value).getFullYear(); });
+          years = years.filter(function (y, i) { return i === 0 || y !== years[i - 1]; });
+          var n = years.length;
+          if (n && d.getFullYear() - years[n - 1] !== (n > 1 ? years[n - 1] - years[n - 2] : 1)) return '';
+        }
+      }
+      return String(d.getFullYear());
     };
     tools.dataView.optionToContent = function () {
       var area = document.createElement('textarea');
@@ -214,25 +261,80 @@ function (el, x, spec, korapChartText) {
   // A period that ends within a year cuts a line and crowds the label of the year
   // at the border: once zooming pauses, move each border to the nearest year.
   if (spec.locale.kind === 'year') {
-    var snapping;
-    var year = function (v) {
-      var d = new Date(v), y = d.getFullYear();
-      return v - new Date(y, 0, 1) < new Date(y + 1, 0, 1) - v ? new Date(y, 0, 1).getTime() : new Date(y + 1, 0, 1).getTime();
+    var snapping, adjusting = false;
+    var yearStart = function (y) {
+      var d = new Date(0);
+      d.setFullYear(y, 0, 1); d.setHours(0, 0, 0, 0);
+      return d.getTime();
     };
+    var year = function (v) {
+      var y = new Date(v).getFullYear(), a = yearStart(y), b = yearStart(y + 1);
+      return v - a < b - v ? a : b;
+    };
+    var shiftYear = function (v, n) { return yearStart(new Date(v).getFullYear() + n); };
+    // Linked sliders, inside zoom and toolbox zoom share the time axis's proxy.
+    // Only use a component that targets the time axis alone, not the value axis.
+    var timeZoom = function () {
+      var found;
+      chart.getModel().eachComponent('dataZoom', function (model) {
+        if (found) return;
+        var time = false, other = false;
+        model.eachTargetAxis(function (dim, index) {
+          if (dim === 'x' && index === 0) time = true;
+          else other = true;
+        });
+        if (!time || other) return;
+        var proxy = model.getAxisProxy('x', 0);
+        if (!proxy || proxy.getAxisModel().axis.type !== 'time') return;
+        found = { index: model.componentIndex, proxy: proxy, range: proxy.getDataValueWindow().slice() };
+      });
+      return found;
+    };
+    var range = function () { var zoom = timeZoom(); return zoom && zoom.range; };
+    var previous = range();
+    // Observe the actual time range, not the event's source (toolbox events can
+    // be batched and several zoom components may be linked to the same axis).
     chart.on('datazoom', function () {
+      if (adjusting) return;
+      var current = range();
+      if (!current || (previous && current[0] === previous[0] && current[1] === previous[1])) return;
+      previous = current;
       clearTimeout(snapping);
       snapping = setTimeout(function () {
-        [].concat(chart.getOption().dataZoom || []).forEach(function (zoom, index) {
-          if (zoom.yAxisIndex !== undefined && zoom.yAxisIndex !== null || zoom.orient === 'vertical' ||
-              typeof zoom.startValue !== 'number' || typeof zoom.endValue !== 'number') return;
-          var from = year(zoom.startValue), to = year(zoom.endValue);
-          if (to <= from) to = new Date(new Date(from).getFullYear() + 1, 0, 1).getTime();
-          if (from !== zoom.startValue || to !== zoom.endValue)
-            chart.dispatchAction({ type: 'dataZoom', dataZoomIndex: index, startValue: from, endValue: to });
-        });
+        if (chart.isDisposed()) return;
+        var zoom = timeZoom();
+        if (!zoom || !zoom.range.every(Number.isFinite)) return;
+        var from = year(zoom.range[0]), to = year(zoom.range[1]);
+        // The proxy knows the unzoomed limits and the permitted zoom spans.
+        // In particular, a single year or a maxSpan below one year cannot be snapped.
+        var bounds = zoom.proxy._dataExtent, limits = zoom.proxy.getMinMaxSpan();
+        if (bounds) {
+          if (from < bounds[0]) from = shiftYear(from, 1);
+          if (to > bounds[1]) to = shiftYear(to, -1);
+        }
+        var feasible = function (a, b) {
+          return a < b && (!bounds || (a >= bounds[0] && b <= bounds[1])) &&
+            (limits.minValueSpan == null || b - a >= limits.minValueSpan) &&
+            (limits.maxValueSpan == null || b - a <= limits.maxValueSpan);
+        };
+        if (to === from) {
+          // At the last year, expand towards the start instead of past the corpus.
+          if (feasible(from, shiftYear(from, 1))) to = shiftYear(from, 1);
+          else from = shiftYear(to, -1);
+        }
+        if (!feasible(from, to) || (from === zoom.range[0] && to === zoom.range[1])) return;
+        // Even if another constraint changes our requested range, never retry
+        // a correction in response to our own action.
+        adjusting = true;
+        try {
+          chart.dispatchAction({ type: 'dataZoom', dataZoomIndex: zoom.index, startValue: from, endValue: to });
+        } finally {
+          adjusting = false;
+          previous = range();
+        }
       }, 250);
     });
-    chart.on('restore', function () { clearTimeout(snapping); });
+    chart.on('restore', function () { clearTimeout(snapping); previous = range(); });
   }
   var paper = chart.getOption().backgroundColor;
   var rgb = typeof paper === 'string' ? echarts.color.parse(paper) : null;

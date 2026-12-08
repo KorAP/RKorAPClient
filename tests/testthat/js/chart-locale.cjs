@@ -14,7 +14,7 @@ function merge(target, source) {
 function chartModel(widget) {
   const options = merge(merge({title:{text:null},caption:{text:null}}, widget.theme), widget.hc_opts);
   const chart = {options, xAxis:[], yAxis:[], series:[], redraw(){}, update(change){merge(options, change);}};
-  const x = {options:options.xAxis, categories:options.xAxis.categories || [], setCategories(c){this.categories=c;},
+  const x = {options:options.xAxis, userOptions:widget.hc_opts.xAxis, categories:options.xAxis.categories || [], setCategories(c){this.categories=c;},
     update(change){merge(this.options, change);}};
   chart.xAxis = [x];
   chart.yAxis = [{options:options.yAxis, update(change){merge(this.options, change);}}];
@@ -62,6 +62,13 @@ assert.doesNotMatch(text,/IPM/);
 de = localized('year',['de']);
 assert.equal(de.xAxis[0].options.title.text,'Jahr');
 assert.equal(localized('year',['en']).xAxis[0].options.title.text,'Year');
+for (const title of ['',null,'Publication year']) {
+  const widget = JSON.parse(JSON.stringify(payload.year));
+  widget.hc_opts.xAxis.title = {text:title};
+  const chart = chartModel(widget);
+  vm.runInNewContext('('+load+')',{navigator:{languages:['de']},Intl}).call(chart);
+  assert.equal(chart.xAxis[0].options.title.text,title);
+}
 assert.notEqual((localized('frequency',['de']).xAxis[0].options.title || {}).text,'Jahr');
 assert.match(de.series[0].data[0].tooltipText,/Konfidenzintervall/);
 assert.match(de.series[0].data[0].tooltipText,/Korpusgröße/);

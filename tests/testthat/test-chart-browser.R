@@ -91,6 +91,10 @@ test_that("rendered tooltips include corpus headers and use the intended palette
   expect_identical(evaluate("Highcharts.charts.find(Boolean).xAxis[0].axisTitle.textStr"), "Year")
   render(hc_freq_by_year_ci(d) |> highcharter::hc_xAxis(title = list(text = "Publication year")))
   expect_identical(evaluate("Highcharts.charts.find(Boolean).xAxis[0].axisTitle.textStr"), "Publication year")
+  for (title in list("", NULL)) {
+    render(hc_freq_by_year_ci(d) |> highcharter::hc_xAxis(title = list(text = title)))
+    expect_identical(evaluate("Highcharts.charts.find(Boolean).xAxis[0].options.title.text"), title)
+  }
 
   lemmas <- c("zutiefst", "präzise", "entscheidend", "unterstreichen", "zeigen")
   multi <- suppressWarnings(ci(data.frame(query = rep(lemmas, each = 2),

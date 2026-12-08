@@ -64,7 +64,8 @@ restore the plot with \code{\link[echarts4r:e_datazoom]{echarts4r::e_datazoom()}
 }\if{html}{\out{</div>}}
 
 With \code{start} and \code{end}, in percent, the timeline starts with a part of the period.
-When you stop moving the timeline or zooming, the period moves to whole years.
+When you stop moving the timeline or zooming the time axis, the period moves
+to whole years if the zoom limits permit it.
 The second slider, with \code{y_index = 0}, selects the range of values right of the plot.
 To zoom with the button, click it and drag a rectangle in the plot. The button
 next to it undoes one step, \code{restore} undoes all. \code{dataView} shows the values

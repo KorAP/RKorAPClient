@@ -32,7 +32,8 @@
 #' ```
 #'
 #' With `start` and `end`, in percent, the timeline starts with a part of the period.
-#' When you stop moving the timeline or zooming, the period moves to whole years.
+#' When you stop moving the timeline or zooming the time axis, the period moves
+#' to whole years if the zoom limits permit it.
 #' The second slider, with `y_index = 0`, selects the range of values right of the plot.
 #' To zoom with the button, click it and drag a rectangle in the plot. The button
 #' next to it undoes one step, `restore` undoes all. `dataView` shows the values
@@ -107,7 +108,7 @@ ec_freq_by_year_ci <- function(df, as.alternatives = NULL,
   korapEchart(list(
     title = list(list(text = paste(spec$title, collapse = ", "), left = "center")),
     grid = list(top = if (any(nzchar(spec$title))) 70 else 50, bottom = 30, left = 20, right = 30),
-    xAxis = list(type = "time", minInterval = 366 * 24 * 3600 * 1000, axisLabel = list(formatter = "{yyyy}", hideOverlap = TRUE, showMaxLabel = FALSE)),
+    xAxis = list(type = "time", minInterval = 366 * 24 * 3600 * 1000, axisLabel = list(formatter = "{yyyy}", hideOverlap = TRUE, showMaxLabel = TRUE)),
     yAxis = list(type = "value", min = 0,
       name = if (as.alternatives) "" else ylabel),
     legend = list(icon = "circle"),

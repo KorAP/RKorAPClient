@@ -195,6 +195,12 @@ test_that("rendered ECharts plots are safe, localized, clickable and switchable"
   tooltip <- function() evaluate("[...document.querySelectorAll('.echarts4r > div')].map(d => d.innerText).join('|')")
   options <- function(x) evaluate(sprintf("JSON.stringify(%s)", x))
   selected <- function() unlist(jsonlite::fromJSON(options("c.getOption().legend[0].selected")))
+  axisTexts <- function() unlist(evaluate("[...document.querySelectorAll('.echarts4r svg text')].map(t => t.textContent)"))
+  countZoomEvents <- function() evaluate("window.zoomEvents = 0; c.on('datazoom', () => zoomEvents++); 1")
+  zoomYears <- function() unlist(evaluate("(() => { let result; c.getModel().eachComponent('dataZoom', z => {
+    z.eachTargetAxis((dim, index) => { if (dim === 'x' && index === 0) result = z.getAxisProxy('x', 0).getDataValueWindow()
+      .map(v => { const d = new Date(v); return [d.getFullYear(), d.getMonth(), d.getDate()].join('-'); }); });
+    }); return result; })()"))
 
   rlang::local_options(rkorap.chart.language = "de")
   evil <- c("window.HACKED=1", "<img src=x onerror=\"window.XSS=1\">")
@@ -264,10 +270,17 @@ test_that("rendered ECharts plots are safe, localized, clickable and switchable"
 
   # Years are labelled at regular steps, without an extra label at the end of the axis.
   render(ec_freq_by_year_ci(ecYearData(years = 1980:2025)))
-  axisTexts <- unlist(evaluate("[...document.querySelectorAll('.echarts4r svg text')].map(t => t.textContent)"))
-  expect_true("2020" %in% axisTexts)
-  expect_false("2025" %in% axisTexts)
-  expect_true("Jahr" %in% axisTexts)
+  expect_true("2020" %in% axisTexts())
+  expect_false("2025" %in% axisTexts())
+  expect_true("Jahr" %in% axisTexts())
+  # Both endpoints are regular ticks on a one-year interval.
+  render(ec_freq_by_year_ci(ecYearData(years = 2023:2024)))
+  expect_true(all(c("2023", "2024") %in% axisTexts()))
+  # Explicit axis options still win.
+  render(ec_freq_by_year_ci(ecYearData(years = 2023:2024)) |>
+    echarts4r::e_x_axis(name = "Publication year", axisLabel = list(showMaxLabel = FALSE)))
+  expect_true("Publication year" %in% axisTexts())
+  expect_false("2024" %in% axisTexts())
 
   # A timeline has its own room below the axis labels and above the legend.
   render(ec_freq_by_year_ci(years) |> echarts4r::e_datazoom(start = 25, end = 75) |>
@@ -303,6 +316,45 @@ test_that("rendered ECharts plots are safe, localized, clickable and switchable"
   expect_identical(lengths(strsplit(shown[1:2], "\t")), c(7L, 7L))
   expect_true(evaluate("c.getOption().toolbox[0].feature.dataView.readOnly"))
 
+  # A narrow selection at the right edge expands inwards, once, to a whole year.
+  countZoomEvents()
+  evaluate("c.dispatchAction({type: 'dataZoom', dataZoomIndex: 0, start: 90, end: 95}); 1")
+  Sys.sleep(.9)
+  expect_identical(zoomYears(), c("2003-0-1", "2004-0-1"))
+  expect_true(all(c("2003", "2004") %in% axisTexts()))
+  expect_equal(evaluate("zoomEvents"), 2)
+
+  # A value-only zoom must not snap the initial fractional time window.
+  render(ec_freq_by_year_ci(ecYearData()) |> echarts4r::e_datazoom(start = 25, end = 75) |>
+    echarts4r::e_datazoom(y_index = 0))
+  evaluate("c.dispatchAction({type: 'dataZoom', dataZoomIndex: 1, start: 20, end: 80}); 1")
+  Sys.sleep(.8)
+  expect_identical(options("c.getOption().dataZoom.map(z => [z.start, z.end])"), "[[25,75],[20,80]]")
+
+  # A whole-year range may be impossible. Leave the zoom alone instead of
+  # repeatedly dispatching actions that ECharts has to clamp.
+  render(ec_freq_by_year_ci(ecYearData(years = 2023)) |> echarts4r::e_datazoom(toolbox = FALSE))
+  countZoomEvents()
+  evaluate("c.dispatchAction({type: 'dataZoom', dataZoomIndex: 0, start: 10, end: 30}); 1")
+  Sys.sleep(1.1)
+  expect_equal(evaluate("zoomEvents"), 1)
+  expect_identical(options("c.getOption().dataZoom.map(z => [z.start, z.end])"), "[[10,30]]")
+  render(ec_freq_by_year_ci(ecYearData()) |>
+    echarts4r::e_datazoom(start = 20, end = 30, maxSpan = 10, toolbox = FALSE))
+  countZoomEvents()
+  evaluate("c.dispatchAction({type: 'dataZoom', dataZoomIndex: 0, start: 40, end: 50}); 1")
+  Sys.sleep(1.1)
+  expect_equal(evaluate("zoomEvents"), 1)
+  expect_identical(options("c.getOption().dataZoom.map(z => [z.start, z.end])"), "[[40,50]]")
+
+  # The toolbox alone has internal zoom components even without a visible slider.
+  render(ec_freq_by_year_ci(ecYearData()) |> echarts4r::e_toolbox_feature("dataZoom"))
+  evaluate("(() => { let x; c.getModel().eachComponent('dataZoom', z => {
+    z.eachTargetAxis((dim, index) => { if (dim === 'x' && index === 0) x = z.componentIndex; }); });
+    c.dispatchAction({type:'dataZoom', dataZoomIndex:x, start:10, end:60}); return 1; })()")
+  Sys.sleep(.8)
+  expect_identical(zoomYears(), c("2001-0-1", "2003-0-1"))
+
   # Each whisker keeps to its own bar, in both orientations and with a hidden group.
   rlang::local_options(rkorap.chart.language = "en")
   for (horizontal in c(TRUE, FALSE)) for (hidden in c(FALSE, TRUE)) {
@@ -325,9 +377,15 @@ test_that("rendered ECharts plots are safe, localized, clickable and switchable"
   render(ec_freq_bar_ci(ecBarData(), log = TRUE))
   # Axis labels and title, legend and caption follow each other.
   expect_true(all(unlist(evaluate(room)) > c(40, 18)))
+  expect_true("0.001" %in% axisTexts())
   starts <- unlist(evaluate("(() => { const x = []; c.getModel().getSeriesByIndex(0).getData().eachItemGraphicEl(el => {
     const r = el.getBoundingRect(); x.push(Math.round(Math.min(r.x, r.x + r.width))); }); return x; })()"))
   expect_length(unique(starts), 1)
+
+  # Explicit limits on an unzoomed linear value axis are not zoom artefacts.
+  render(ec_boxplot(data.frame(f = seq(-10, 10, length.out = 20)), f) |>
+    echarts4r::e_y_axis(min = -6.5, max = 8.5))
+  expect_true(all(c("-6.5", "8.5") %in% axisTexts()))
 
   # Boxes of the same category are next to each other, in both orientations and with a hidden group.
   for (horizontal in c(TRUE, FALSE)) for (hidden in c(FALSE, TRUE)) {
@@ -360,6 +418,18 @@ test_that("rendered ECharts plots are safe, localized, clickable and switchable"
   expect_identical(options("opened"), '[["https://example.invalid/?row=36","korap"]]')
   expect_match(evaluate("c.getOption().title[1].text"), "Interquartilsabstand", fixed = TRUE)
   expect_identical(evaluate("String(window.HACKED) + String(window.XSS)"), "undefinedundefined")
+
+  # Facets reserve room for a vertical slider, including after a resize.
+  render(ec_boxplot(ecBoxData(c("one", "two")), f, label, facet = query) |>
+    echarts4r::e_datazoom(y_index = 1))
+  sliderClear <- "(() => { const m = c.getModel(), r = c.getViewOfComponentModel(m.getComponent('dataZoom')).group;
+    const b = r.getBoundingRect().clone(); b.applyTransform(r.getComputedTransform());
+    let right = 0; m.eachComponent('grid', g => { const p = g.coordinateSystem.getRect(); right = Math.max(right, p.x + p.width); });
+    return b.x > right; })()"
+  expect_true(evaluate(sliderClear))
+  evaluate("c.resize({width: 650}); 1")
+  Sys.sleep(.6)
+  expect_true(evaluate(sliderClear))
 
   # Texts with hits and sizes, outliers on both sides, small values
   rlang::local_options(rkorap.chart.language = "en")

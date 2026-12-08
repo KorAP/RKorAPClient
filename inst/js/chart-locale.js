@@ -41,7 +41,9 @@ function () {
   }
   // A title for the time axis, unless one was set
   var timeAxis = chart.xAxis[0];
-  if (spec.kind === 'year' && timeAxis && !(timeAxis.options.title && timeAxis.options.title.text))
+  var suppliedTitle = timeAxis && timeAxis.userOptions && timeAxis.userOptions.title;
+  if (spec.kind === 'year' && timeAxis && !(timeAxis.options.title && timeAxis.options.title.text) &&
+      !(suppliedTitle && Object.prototype.hasOwnProperty.call(suppliedTitle, 'text')))
     timeAxis.update({ title: { text: de ? 'Jahr' : 'Year' } }, false);
   var valueAxis = chart.yAxis[0];
   if (valueAxis) {
