@@ -225,6 +225,20 @@ or a list, and applies to all `ec_` plots. In the theme builder, design your the
 then click Download and choose JSON. Export saves a project for the builder itself,
 which RKorAPClient cannot use.
 
+To add a timeline below the plot, which selects and moves the period shown and
+previews the first curve, a slider right of the plot, which does the same for the
+range of values, and buttons to zoom, to restore the plot and to show the values
+as a table:
+
+```r
+ec_freq_by_year_ci(df) |>
+  echarts4r::e_datazoom(type = "slider") |>
+  echarts4r::e_datazoom(y_index = 0, type = "slider") |>
+  echarts4r::e_toolbox_feature(c("restore", "dataView"))
+```
+
+See `?ec_freq_by_year_ci` for details.
+
 #### Setting a theme permanently
 
 R reads options from the file `.Rprofile` in your home directory at every start

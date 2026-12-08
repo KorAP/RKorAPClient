@@ -49,12 +49,29 @@ function (el, x, spec, korapChartText) {
     below += zoom.height + 14;
     return zoom;
   });
-  grids.forEach(function (grid) { grid.bottom += below ? below + (horizontal ? 20 : 0) : 0; });
-  [].concat(horizontal ? option.xAxis : option.yAxis).forEach(function (valueAxis) {
+  // A vertical slider that was not placed explicitly gets its own room right of the plot.
+  var aside = 0;
+  if (theirs.dataZoom) theirs.dataZoom = theirs.dataZoom.map(function (zoom) {
+    if ((zoom.type || 'slider') !== 'slider' || !(zoom.orient === 'vertical' || zoom.yAxisIndex !== undefined) ||
+        zoom.left !== undefined || zoom.right !== undefined) return zoom;
+    zoom = Object.assign({ width: 22 }, zoom, { right: aside + 10 });
+    aside += zoom.width + 14;
+    return zoom;
+  });
+  grids.forEach(function (grid) {
+    grid.bottom += below ? below + (horizontal ? 20 : 0) : 0;
+    grid.right += aside;
+  });
+  var valueAxisType = horizontal ? 'xAxis' : 'yAxis';
+  [].concat(option[valueAxisType]).forEach(function (valueAxis, index) {
     if (String(valueAxis.name).toLowerCase() === 'ipm') valueAxis.name = 'IPM';
     // Rotated and centred along the axis. ECharts 6 moves it beyond the labels.
     if (!horizontal) Object.assign(valueAxis, { nameLocation: 'middle', nameGap: 15, nameMoveOverlap: true });
     valueAxis.axisLabel = { hideOverlap: grids.length > 1, formatter: function (v) {
+      // A zoomed axis ends between steps: leave such an end, e.g. 43.71, unlabelled.
+      var scale = chart.getModel().getComponent(valueAxisType, index).axis.scale;
+      var extent = scale.getExtent(), step = v / scale.getInterval();
+      if ((v === extent[0] || v === extent[1]) && Math.abs(step - Math.round(step)) > 1e-6) return '';
       return spec.unit === '%' ? text.percent(v) : text.number(v) + (spec.unit ? ' ' + spec.unit : ''); } };
   });
   if (spec.categories && !horizontal) [].concat(option.xAxis).forEach(function (axis) {
@@ -190,6 +207,29 @@ function (el, x, spec, korapChartText) {
     chart.setOption(theirs);
     // ECharts restores the first option only
     chart.on('restore', function () { chart.setOption(theirs); });
+  }
+  // A period that ends within a year cuts a line and crowds the label of the year
+  // at the border: once zooming pauses, move each border to the nearest year.
+  if (spec.locale.kind === 'year') {
+    var snapping;
+    var year = function (v) {
+      var d = new Date(v), y = d.getFullYear();
+      return v - new Date(y, 0, 1) < new Date(y + 1, 0, 1) - v ? new Date(y, 0, 1).getTime() : new Date(y + 1, 0, 1).getTime();
+    };
+    chart.on('datazoom', function () {
+      clearTimeout(snapping);
+      snapping = setTimeout(function () {
+        [].concat(chart.getOption().dataZoom || []).forEach(function (zoom, index) {
+          if (zoom.yAxisIndex !== undefined && zoom.yAxisIndex !== null || zoom.orient === 'vertical' ||
+              typeof zoom.startValue !== 'number' || typeof zoom.endValue !== 'number') return;
+          var from = year(zoom.startValue), to = year(zoom.endValue);
+          if (to <= from) to = new Date(new Date(from).getFullYear() + 1, 0, 1).getTime();
+          if (from !== zoom.startValue || to !== zoom.endValue)
+            chart.dispatchAction({ type: 'dataZoom', dataZoomIndex: index, startValue: from, endValue: to });
+        });
+      }, 250);
+    });
+    chart.on('restore', function () { clearTimeout(snapping); });
   }
   var paper = chart.getOption().backgroundColor;
   var rgb = typeof paper === 'string' ? echarts.color.parse(paper) : null;

@@ -248,6 +248,26 @@ test_that("rendered ECharts plots are safe, localized, clickable and switchable"
   click(button("Keine"))
   expect_identical(unname(selected()), c(FALSE, FALSE))
 
+  # A timeline for the values has its own room right of the plot, and a zoomed
+  # value axis leaves its ends unlabelled where they fall between steps.
+  render(ec_freq_by_year_ci(years) |> echarts4r::e_datazoom(y_index = 0, type = "slider"))
+  expect_true(evaluate("(() => { const m = c.getModel(), r = c.getViewOfComponentModel(m.getComponent('dataZoom')).group;
+    const b = r.getBoundingRect().clone(); b.applyTransform(r.getComputedTransform());
+    const plot = m.getComponent('grid').coordinateSystem.getRect();
+    return b.x > plot.x + plot.width; })()"))
+  evaluate("c.dispatchAction({type: 'dataZoom', dataZoomIndex: 0, start: 13, end: 87}); 1")
+  Sys.sleep(.6)
+  ends <- evaluate("(() => { const s = c.getModel().getComponent('yAxis', 0).axis.scale, e = s.getExtent();
+    const f = c.getOption().yAxis[0].axisLabel.formatter;
+    return [e[0] / s.getInterval() % 1 !== 0, e[1] / s.getInterval() % 1 !== 0, f(e[0]), f(e[1])]; })()")
+  expect_identical(ends, list(TRUE, TRUE, "", ""))
+
+  # Years are labelled at regular steps, without an extra label at the end of the axis.
+  render(ec_freq_by_year_ci(ecYearData(years = 1980:2025)))
+  axisTexts <- unlist(evaluate("[...document.querySelectorAll('.echarts4r svg text')].map(t => t.textContent)"))
+  expect_true("2020" %in% axisTexts)
+  expect_false("2025" %in% axisTexts)
+
   # A timeline has its own room below the axis labels and above the legend.
   render(ec_freq_by_year_ci(years) |> echarts4r::e_datazoom(start = 25, end = 75) |>
     echarts4r::e_toolbox_feature())
@@ -261,6 +281,14 @@ test_that("rendered ECharts plots are safe, localized, clickable and switchable"
   evaluate("c.dispatchAction({type: 'dataZoom', start: 0, end: 10}); c.dispatchAction({type: 'restore'}); 1")
   Sys.sleep(.6)
   expect_identical(options("c.getOption().dataZoom.map(z => [z.start, z.end])"), "[[25,75]]")
+  # A period that ends within a year moves to whole years.
+  evaluate("c.dispatchAction({type: 'dataZoom', dataZoomIndex: 0, start: 10, end: 60}); 1")
+  Sys.sleep(.8)
+  expect_identical(unlist(evaluate("(z => [z.startValue, z.endValue].map(v => { const d = new Date(v);
+    return [d.getFullYear(), d.getMonth(), d.getDate()].join('-'); }))(c.getOption().dataZoom[0])")),
+    c("2001-0-1", "2003-0-1"))
+  evaluate("c.dispatchAction({type: 'restore'}); 1")
+  Sys.sleep(.6)
   # Zooming keeps the intervals, which are stacked.
   expect_identical(unlist(evaluate("[c.getOption().dataZoom[0].filterMode, c.getOption().toolbox[0].feature.dataZoom.filterMode]")),
     c("none", "none"))

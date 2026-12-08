@@ -27,10 +27,13 @@
 #' ```r
 #' ec_freq_by_year_ci(df) |>
 #'   echarts4r::e_datazoom(type = "slider") |>
+#'   echarts4r::e_datazoom(y_index = 0, type = "slider") |>
 #'   echarts4r::e_toolbox_feature(c("restore", "dataView"))
 #' ```
 #'
 #' With `start` and `end`, in percent, the timeline starts with a part of the period.
+#' When you stop moving the timeline or zooming, the period moves to whole years.
+#' The second slider, with `y_index = 0`, selects the range of values right of the plot.
 #' To zoom with the button, click it and drag a rectangle in the plot. The button
 #' next to it undoes one step, `restore` undoes all. `dataView` shows the values
 #' as a table to be copied.
@@ -104,7 +107,7 @@ ec_freq_by_year_ci <- function(df, as.alternatives = NULL,
   korapEchart(list(
     title = list(list(text = paste(spec$title, collapse = ", "), left = "center")),
     grid = list(top = if (any(nzchar(spec$title))) 70 else 50, bottom = 30, left = 20, right = 30),
-    xAxis = list(type = "time", minInterval = 366 * 24 * 3600 * 1000, axisLabel = list(formatter = "{yyyy}", hideOverlap = TRUE, showMaxLabel = length(unique(years)) > 1L)),
+    xAxis = list(type = "time", minInterval = 366 * 24 * 3600 * 1000, axisLabel = list(formatter = "{yyyy}", hideOverlap = TRUE, showMaxLabel = FALSE)),
     yAxis = list(type = "value", min = 0,
       name = if (as.alternatives) "" else ylabel),
     legend = list(icon = "circle"),

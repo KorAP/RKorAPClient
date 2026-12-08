@@ -59,10 +59,13 @@ restore the plot with \code{\link[echarts4r:e_datazoom]{echarts4r::e_datazoom()}
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{ec_freq_by_year_ci(df) |>
   echarts4r::e_datazoom(type = "slider") |>
+  echarts4r::e_datazoom(y_index = 0, type = "slider") |>
   echarts4r::e_toolbox_feature(c("restore", "dataView"))
 }\if{html}{\out{</div>}}
 
 With \code{start} and \code{end}, in percent, the timeline starts with a part of the period.
+When you stop moving the timeline or zooming, the period moves to whole years.
+The second slider, with \code{y_index = 0}, selects the range of values right of the plot.
 To zoom with the button, click it and drag a rectangle in the plot. The button
 next to it undoes one step, \code{restore} undoes all. \code{dataView} shows the values
 as a table to be copied.
