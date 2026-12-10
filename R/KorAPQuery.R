@@ -1217,14 +1217,27 @@ parse_xml_annotations_structured <- function(xml_snippet) {
 #'   fetchAnnotations(foundry = "marmot")
 #' q@collectedMatches$pos$left[1] # POS tags for the left context of the first match
 #'
-#' # Span annotations: direct speech and named entities in DeLiKo@DNB
-#' q <- KorAPConnection("https://korap.dnb.de") |>
-#'   auth() |>
-#'   corpusQuery("<qm/speech=direct>", metadataOnly = FALSE) |>
+#' # Search for complete person-name spans, including multi-token names,
+#' # in a small sample of DeLiKo@DNB. Retrieve their NE annotations.
+#' dnb <- KorAPConnection("https://korap.dnb.de")
+#' sampleVC <- "pubDate in 2020 & textSigle = /.*05/"
+#' q <- corpusQuery(dnb, "<corenlp/ne=PER>", vc = sampleVC, metadataOnly = FALSE) |>
+#'   fetchNext(maxFetch = 10) |>
+#'   fetchAnnotations(foundry = c("tt", "corenlp"))
+#' # One row per token, grouped by the original match number
+#' q |>
+#'   slot("collectedMatches") |>
+#'   dplyr::transmute(match = dplyr::row_number(), token = atokens$match, ne = ne$match) |>
+#'   tidyr::unnest(c(token, ne))
+#'
+#' # Direct speech and named entities in DeLiKo@DNB
+#' q <- corpusQuery(dnb, "<qm/speech=direct>", vc = sampleVC, metadataOnly = FALSE) |>
 #'   fetchNext(maxFetch = 10) |>
 #'   fetchAnnotations(foundry = c("tt", "qm", "corenlp"))
-#' q@collectedMatches$speech$right[[1]] # "direct" for each token of a direct speech after the match
-#' q@collectedMatches$ne$match[[1]] # e.g. "PER" for each token of a person name in the match
+#' q |>
+#'   slot("collectedMatches") |>
+#'   dplyr::transmute(match = dplyr::row_number(), token = atokens$match, speech = speech$match) |>
+#'   tidyr::unnest(c(token, speech))
 #' }
 #' @export
 setMethod("fetchAnnotations", "KorAPQuery", function(kqo,

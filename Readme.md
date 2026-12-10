@@ -657,15 +657,43 @@ View(cbind(q@collectedMatches[c("textSigle", "snippet")],
 
 The annotations are stored in `q@collectedMatches$pos`, `q@collectedMatches$morph`, and `q@collectedMatches$lemma` (for foundries that contain lemma annotations, like `tt`, but not `marmot`).
 
-Span annotations, such as named entities or direct speech, can be fetched as well. Each further layer gets a column named after it, with the value of the span for each token it covers. Foundries that only annotate spans, like `qm`, should be combined with a token foundry. For example, in [DeLiKo@DNB](https://korap.dnb.de):
+Span annotations, such as named entities or direct speech, can be queried and fetched as well. Each further layer gets a column named after it, with the value of the span for each token it covers. Foundries that only annotate spans, like `qm`, should be combined with a token foundry.
+
+For example, in [DeLiKo@DNB](https://korap.dnb.de), the Poliqarp query `<corenlp/ne=PER>` matches complete person-name spans, including names made up of several tokens. The following example uses a small sample of texts from 2020 and fetches the annotations for the first ten matches:
 
 ```R
-q <- KorAPConnection("https://korap.dnb.de") |>
-  auth() |>
-  corpusQuery("<qm/speech=direct>", metadataOnly = FALSE) |>
+dnb <- KorAPConnection("https://korap.dnb.de")
+sampleVC <- "pubDate in 2020 & textSigle = /.*05/"
+q <- corpusQuery(dnb, "<corenlp/ne=PER>", vc = sampleVC, metadataOnly = FALSE) |>
+  fetchNext(maxFetch = 10) |>
+  fetchAnnotations(foundry = c("tt", "corenlp"))
+
+q |>
+  slot("collectedMatches") |>
+  dplyr::transmute(match = dplyr::row_number(), token = atokens$match, ne = ne$match) |>
+  tidyr::unnest(c(token, ne))
+```
+
+The resulting tibble has one row per token and a `match` number identifying the original hit. Each token of the person name is labelled `PER`. To compare the frequencies of person and location names in the sample, use `frequencyQuery()`:
+
+```R
+frequencyQuery(dnb, c(Persons = "<corenlp/ne=PER>",
+                      Locations = "<corenlp/ne=LOC>"), vc = sampleVC) |>
+  ipm()
+```
+
+These frequencies count matching spans per million corpus tokens, with confidence intervals. No authorization is needed for frequency counts. For instances that require authorization to retrieve snippets, authorize the connection before fetching annotations.
+
+Similarly, you can search for direct speech and retrieve annotations from several foundries:
+
+```R
+q <- corpusQuery(dnb, "<qm/speech=direct>", vc = sampleVC, metadataOnly = FALSE) |>
   fetchNext(maxFetch = 10) |>
   fetchAnnotations(foundry = c("tt", "qm", "corenlp"))
-q@collectedMatches$ne$match[[1]]
+q |>
+  slot("collectedMatches") |>
+  dplyr::transmute(match = dplyr::row_number(), token = atokens$match, speech = speech$match) |>
+  tidyr::unnest(c(token, speech))
 ```
 
 Small workflows you may find useful:
