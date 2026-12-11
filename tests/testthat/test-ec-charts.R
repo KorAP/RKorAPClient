@@ -157,7 +157,8 @@ test_that("rendered ECharts plots are safe, localized, clickable and switchable"
   session <- browser$new_session(width = 900, height = 600)
   evaluate <- function(expression) {
     result <- session$Runtime$evaluate(expression, returnByValue = TRUE, awaitPromise = TRUE)
-    expect_null(result$exceptionDetails, info = expression)
+    expect_null(result$exceptionDetails, info = paste(expression,
+      result$exceptionDetails$exception$description))
     result$result$value
   }
   render <- function(...) {
@@ -198,7 +199,7 @@ test_that("rendered ECharts plots are safe, localized, clickable and switchable"
   axisTexts <- function() unlist(evaluate("[...document.querySelectorAll('.echarts4r svg text')].map(t => t.textContent)"))
   countZoomEvents <- function() evaluate("window.zoomEvents = 0; c.on('datazoom', () => zoomEvents++); 1")
   zoomYears <- function() unlist(evaluate("(() => { let result; c.getModel().eachComponent('dataZoom', z => {
-    z.eachTargetAxis((dim, index) => { if (dim === 'x' && index === 0) result = z.getAxisProxy('x', 0).getDataValueWindow()
+    z.eachTargetAxis((dim, index) => { if (dim === 'x' && index === 0) result = z.getValueRange('x', 0)
       .map(v => { const d = new Date(v); return [d.getFullYear(), d.getMonth(), d.getDate()].join('-'); }); });
     }); return result; })()"))
 
@@ -265,7 +266,8 @@ test_that("rendered ECharts plots are safe, localized, clickable and switchable"
   Sys.sleep(.6)
   ends <- evaluate("(() => { const s = c.getModel().getComponent('yAxis', 0).axis.scale, e = s.getExtent();
     const f = c.getOption().yAxis[0].axisLabel.formatter;
-    return [e[0] / s.getInterval() % 1 !== 0, e[1] / s.getInterval() % 1 !== 0, f(e[0]), f(e[1])]; })()")
+    const interval = typeof s.getInterval === 'function' ? s.getInterval() : s.getConfig().interval;
+    return [e[0] / interval % 1 !== 0, e[1] / interval % 1 !== 0, f(e[0]), f(e[1])]; })()")
   expect_identical(ends, list(TRUE, TRUE, "", ""))
 
   # Years are labelled at regular steps, without an extra label at the end of the axis.

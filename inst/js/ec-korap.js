@@ -93,13 +93,19 @@ function (el, x, spec, korapChartText) {
       // A zoomed axis ends between steps: leave such an end, e.g. 43.71, unlabelled.
       var model = chart.getModel(), scale = model.getComponent(valueAxisType, index).axis.scale;
       if (scale.type === 'interval') {
-        var extent = scale.getExtent(), step = v / scale.getInterval();
+        // ECharts 6.1 moved the interval into the scale configuration.
+        var interval = typeof scale.getInterval === 'function' ? scale.getInterval() :
+          (typeof scale.getConfig === 'function' ? scale.getConfig().interval : undefined);
+        var extent = scale.getExtent(), step = v / interval;
         if ((v === extent[0] || v === extent[1]) && Math.abs(step - Math.round(step)) > 1e-6) {
           var zoomed = false;
           model.eachComponent('dataZoom', function (zoom) {
             zoom.eachTargetAxis(function (dim, i) {
               if (dim !== valueAxisType[0] || i !== index) return;
-              var proxy = zoom.getAxisProxy(dim, i), range = proxy && proxy.getDataPercentWindow();
+              var proxy = zoom.getAxisProxy(dim, i);
+              // ECharts 6.1 returns both windows through getWindow().
+              var range = proxy && (typeof proxy.getWindow === 'function' ?
+                proxy.getWindow().percent : proxy.getDataPercentWindow());
               if (range && (range[0] > 0 || range[1] < 100)) zoomed = true;
             });
           });
@@ -286,7 +292,7 @@ function (el, x, spec, korapChartText) {
         if (!time || other) return;
         var proxy = model.getAxisProxy('x', 0);
         if (!proxy || proxy.getAxisModel().axis.type !== 'time') return;
-        found = { index: model.componentIndex, proxy: proxy, range: proxy.getDataValueWindow().slice() };
+        found = { index: model.componentIndex, proxy: proxy, range: model.getValueRange('x', 0).slice() };
       });
       return found;
     };
@@ -307,7 +313,7 @@ function (el, x, spec, korapChartText) {
         var from = year(zoom.range[0]), to = year(zoom.range[1]);
         // The proxy knows the unzoomed limits and the permitted zoom spans.
         // In particular, a single year or a maxSpan below one year cannot be snapped.
-        var bounds = zoom.proxy._dataExtent, limits = zoom.proxy.getMinMaxSpan();
+        var bounds = zoom.proxy._extent || zoom.proxy._dataExtent, limits = zoom.proxy.getMinMaxSpan();
         if (bounds) {
           if (from < bounds[0]) from = shiftYear(from, 1);
           if (to > bounds[1]) to = shiftYear(to, -1);

@@ -4,6 +4,7 @@ on:
     branches: [main, master]
     paths:
       - 'R/**'
+      - 'inst/js/**'
       - 'tests/**'
       - 'man/**'
       - 'Readme.md'
@@ -14,6 +15,7 @@ on:
     branches: [main, master]
     paths:
       - 'R/**'
+      - 'inst/js/**'
       - 'tests/**'
       - 'man/**'
       - 'Readme.md'
@@ -52,6 +54,6 @@ jobs:
             stop("Chrome is required for the rendered-chart checks.")
           }
           devtools::test(
-            filter = "^(readme-consistency|http-transport|chart-browser)$",
+            filter = "^(readme-consistency|http-transport|chart-browser|ec-charts)$",
             stop_on_failure = TRUE
           )
