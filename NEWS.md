@@ -1,4 +1,4 @@
-# RKorAPClient (development version)
+# RKorAPClient 1.6.0
 
 - Added **experimental interactive plots based on Apache ECharts**, an open-source
   alternative for users who are not sure whether the Highcharts license covers their
