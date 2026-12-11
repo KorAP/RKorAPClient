@@ -56,9 +56,9 @@ defaultKorAPUrl <- function() {
 #'
 #' @param KorAPUrl URL of the web user interface of the KorAP server instance you want to access.
 #'   Defaults to the environment variable `KORAP_URL` if set and to the IDS Mannheim KorAP main instance
-#'   to query DeReKo, otherwise. In order to access the KorAP instance at the German
-#'   National Library (DNB) to query the contemporary fiction corpus DeLiKo@@DNB,
-#'   for example, set `KorAPUrl` to <https://korap.dnb.de/>.
+#'   to query DeReKo, otherwise. To query the contemporary fiction corpus DeLiKo@@DNB
+#'   when the German National Library (DNB) service is available, set `KorAPUrl` to
+#'   `https://korap.dnb.de/`.
 #' @param apiVersion which version of KorAP's API you want to connect to. Defaults to "v1.0".
 #' @param apiUrl URL of the KorAP web service. If not provided, it will be constructed from KorAPUrl and apiVersion.
 #' @param accessToken OAuth2 access token. For queries on corpus parts with restricted
