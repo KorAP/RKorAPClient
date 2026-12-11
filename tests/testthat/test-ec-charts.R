@@ -26,7 +26,7 @@ ecDispersionData <- function(labels = c("star", "colon"), parts = c("a", "b", "c
 }
 
 test_that("ECharts plots show the values, intervals, links and texts of the Highcharts plots", {
-  skip_if_not_installed("echarts4r")
+  skip_if_not_installed("echarts4r", minimum_version = "0.6.0")
   compare <- function(ec, hc, fields) {
     series <- Filter(function(s) is.null(s$linkedTo), hc$x$hc_opts$series)
     expect_equal(vapply(ec[seq_along(series)], `[[`, "", "name"), vapply(series, `[[`, "", "name"))
@@ -53,7 +53,7 @@ test_that("ECharts plots show the values, intervals, links and texts of the High
 })
 
 test_that("ECharts plots apply the same checks and honour showCI and the logarithmic axis", {
-  skip_if_not_installed("echarts4r")
+  skip_if_not_installed("echarts4r", minimum_version = "0.6.0")
   d <- ecBarData()
   expect_error(ec_freq_bar_ci(ipm(d)), "do not call ipm")
   expect_error(ec_freq_bar_ci(d, data = 1), "managed by ec_freq_bar_ci")
@@ -80,7 +80,7 @@ ecBoxData <- function(query = "q") {
 }
 
 test_that("box plots show quartiles, whiskers and linked outliers", {
-  skip_if_not_installed("echarts4r")
+  skip_if_not_installed("echarts4r", minimum_version = "0.6.0")
   d <- ecBoxData(c("one", "two"))
   spec <- ecSpec(ec_boxplot(d, f, label, pointLabel = title, facet = query))
   expect_length(spec$option$series, 2)
@@ -117,7 +117,7 @@ test_that("box plots show quartiles, whiskers and linked outliers", {
 })
 
 test_that("query expressions and metadata are passed as data and not as chart options", {
-  skip_if_not_installed("echarts4r")
+  skip_if_not_installed("echarts4r", minimum_version = "0.6.0")
   for (e in list(ec_freq_by_year_ci(ecYearData("window.HACKED=1")), ec_freq_bar_ci(ecBarData("window.HACKED=1")),
       ec_dispersion(ecDispersionData("window.HACKED=1")),
       ec_boxplot(ecBoxData("window.HACKED=1"), f, query, facet = query, pointLabel = query))) {
@@ -127,7 +127,7 @@ test_that("query expressions and metadata are passed as data and not as chart op
 })
 
 test_that("personal ECharts themes can be a name, a list or a JSON file", {
-  skip_if_not_installed("echarts4r")
+  skip_if_not_installed("echarts4r", minimum_version = "0.6.0")
   d <- ecBarData()
   expect_identical(ec_freq_bar_ci(d)$x$theme, "")
   rlang::local_options(rkorap.echarts.theme = "dark")
@@ -148,7 +148,7 @@ test_that("personal ECharts themes can be a name, a list or a JSON file", {
 test_that("rendered ECharts plots are safe, localized, clickable and switchable", {
   skip_if_not(identical(Sys.getenv("RKORAP_BROWSER_TESTS"), "true"),
     "Set RKORAP_BROWSER_TESTS=true to run headless browser regressions")
-  skip_if_not_installed("echarts4r")
+  skip_if_not_installed("echarts4r", minimum_version = "0.6.0")
   skip_if_not_installed("chromote")
   skip_if(is.null(chromote::find_chrome()), "Chrome or Chromium is required")
   directory <- withr::local_tempdir()

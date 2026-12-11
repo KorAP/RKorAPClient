@@ -172,8 +172,9 @@ korapEchart <- function(option, locale, palette, trigger, horizontal = FALSE, he
 }
 
 requireEcharts <- function() {
-  if (!requireNamespace("echarts4r", quietly = TRUE)) {
-    stop("Install the echarts4r package to use the ec_ functions: install.packages(\"echarts4r\")", call. = FALSE)
+  if (!requireNamespace("echarts4r", quietly = TRUE) ||
+      utils::packageVersion("echarts4r") < "0.6.0") {
+    stop("The ec_ functions require echarts4r >= 0.6.0: install.packages(\"echarts4r\")", call. = FALSE)
   }
 }
 

@@ -47,7 +47,7 @@ Imports:
 Suggests:
     callr,
     chromote,
-    echarts4r,
+    echarts4r (>= 0.6.0),
     lifecycle,
     pkgload,
     testthat (>= 3.1.7),
@@ -100,4 +100,4 @@ Collate:
     'textFrequencyQuery.R'
     'textMetadata.R'
 Roxygen: list(markdown = TRUE)
-Config/roxygen2/version: 8.1.1
+Config/roxygen2/version: 8.1.2

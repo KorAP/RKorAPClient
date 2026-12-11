@@ -83,7 +83,7 @@ that the client cannot establish whether maintenance is planned.
 These notices are R messages, not errors. To disable automatic checks and
 messages, set `options(rkorap.maintenance.notices = FALSE)`. Explicit
 `maintenanceInfo()` calls still work. Older instances without the endpoint
-remain usable. This feature requires the development version of RKorAPClient.
+remain usable.
 
 ### Local caching of API responses
 
@@ -193,13 +193,12 @@ Run `demo("writtenVsSpoken_highcharts")` for the spoken/written comparison.
 
 The Highcharts library behind the `hc_` functions is licensed separately by Highsoft and
 is not free of charge for every use (see [the license notes](#highcharter-and-highcharts)).
-Whether an application is covered is not always easy to tell. At the request of users,
-we therefore added the experimental `ec_` functions, which avoid this question.
+Whether an application is covered is not always easy to tell. The experimental `ec_` functions provide an alternative.
 
 The `ec_` functions show the same values, confidence intervals, tooltips and KorAP links
 with the open-source
 [Apache ECharts](https://echarts.apache.org/) library, which is, like the
-[echarts4r](https://cran.r-project.org/package=echarts4r) package they need, under the
+[echarts4r](https://cran.r-project.org/package=echarts4r) package (version 0.6.0 or later) they need, under the
 Apache License 2.0. They take the same arguments as their `hc_` counterparts, so you can
 switch by replacing `hc_` with `ec_` and back. Only options passed on through `...` and
 further styling with highcharter or echarts4r functions are specific to each library.
@@ -659,12 +658,12 @@ The annotations are stored in `q@collectedMatches$pos`, `q@collectedMatches$morp
 
 Span annotations, such as named entities or direct speech, can be queried and fetched as well. Each further layer gets a column named after it, with the value of the span for each token it covers. Foundries that only annotate spans, like `qm`, should be combined with a token foundry.
 
-For example, in [DeLiKo@DNB](https://korap.dnb.de), the Poliqarp query `<corenlp/ne=PER>` matches complete person-name spans, including names made up of several tokens. The following example uses a small sample of texts from 2020 and fetches the annotations for the first ten matches:
+In [DeReKo-KorAP-2026-III](https://korap.ids-mannheim.de/doc/corpus/releases) and DeLiKo@DNB, the Poliqarp query `<corenlp/ne=PER>` matches complete person-name spans, including names made up of several tokens. The following example uses a small sample of freely accessible Wikipedia texts in DeReKo and fetches the annotations for the first ten matches:
 
 ```R
-dnb <- KorAPConnection("https://korap.dnb.de")
-sampleVC <- "pubDate in 2020 & textSigle = /.*05/"
-q <- corpusQuery(dnb, "<corenlp/ne=PER>", vc = sampleVC, metadataOnly = FALSE) |>
+dereko <- KorAPConnection()
+sampleVC <- "corpusSigle = WPD17 & textSigle = /.*98721/ & availability = /CC.*/"
+q <- corpusQuery(dereko, "<corenlp/ne=PER>", vc = sampleVC, metadataOnly = FALSE) |>
   fetchNext(maxFetch = 10) |>
   fetchAnnotations(foundry = c("tt", "corenlp"))
 
@@ -677,16 +676,18 @@ q |>
 The resulting tibble has one row per token and a `match` number identifying the original hit. Each token of the person name is labelled `PER`. To compare the frequencies of person and location names in the sample, use `frequencyQuery()`:
 
 ```R
-frequencyQuery(dnb, c(Persons = "<corenlp/ne=PER>",
-                      Locations = "<corenlp/ne=LOC>"), vc = sampleVC) |>
+frequencyQuery(dereko, c(Persons = "<corenlp/ne=PER>",
+                         Locations = "<corenlp/ne=LOC>"), vc = sampleVC) |>
   ipm()
 ```
 
 These frequencies count matching spans per million corpus tokens, with confidence intervals. No authorization is needed for frequency counts. For instances that require authorization to retrieve snippets, authorize the connection before fetching annotations.
 
-Similarly, you can search for direct speech and retrieve annotations from several foundries:
+Similarly, in [DeLiKo@DNB](https://korap.dnb.de), you can search for direct speech and retrieve annotations from several foundries:
 
 ```R
+dnb <- KorAPConnection("https://korap.dnb.de")
+sampleVC <- "pubDate in 2020 & textSigle = /.*05/"
 q <- corpusQuery(dnb, "<qm/speech=direct>", vc = sampleVC, metadataOnly = FALSE) |>
   fetchNext(maxFetch = 10) |>
   fetchAnnotations(foundry = c("tt", "qm", "corenlp"))

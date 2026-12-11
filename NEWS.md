@@ -1,12 +1,12 @@
 # RKorAPClient (development version)
 
-- Added, on user request, **experimental interactive plots based on Apache ECharts**, an open-source
+- Added **experimental interactive plots based on Apache ECharts**, an open-source
   alternative for users who are not sure whether the Highcharts license covers their
   use: `ec_freq_by_year_ci()`, `ec_freq_bar_ci()`,
   `ec_dispersion()` and `ec_add_onclick_korap_search()`. They show the same values
   as their `hc_` counterparts, can switch all curves at once and support personal
   themes with `options(rkorap.echarts.theme = )`. A timeline and zoom buttons can be
-  added with echarts4r functions. They need the echarts4r package.
+  added with echarts4r functions. They require echarts4r 0.6.0 or later.
 
 - Added the experimental **`textFrequencyQuery()`** to compute frequencies in every
   single text of virtual corpora, including texts without hits, and **`ec_boxplot()`**
@@ -31,7 +31,8 @@
   (`corenlp/ne`) or direct speech (`qm/speech`), and accepts several foundries,
   e.g. `foundry = c("tt", "qm", "corenlp")`. Layers other than lemma, POS and
   morphology get columns named after them, e.g. `ne` and `speech`, with the value
-  of the span for each token it covers.
+  of the span for each token it covers. The named-entity examples use the
+  new DeReKo-KorAP-2026-III release.
 - Frequencies and corpus statistics are cached by index revision rather than by
   server address, and `cacheAs` files are used for another address of the same
   index, with a message. A count therefore needs no recomputing when the same

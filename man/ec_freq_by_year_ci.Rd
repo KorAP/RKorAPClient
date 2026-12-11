@@ -41,6 +41,7 @@ An echarts4r htmlwidget, customizable with echarts4r functions.
 
 Counterpart of \code{\link[=hc_freq_by_year_ci]{hc_freq_by_year_ci()}} based on the open-source Apache ECharts
 library. It shows the same values, intervals, tooltips and KorAP links.
+The \code{ec_} functions require echarts4r 0.6.0 or later.
 }
 \details{
 Years with an undefined frequency leave gaps. Years without a row in \code{df} are

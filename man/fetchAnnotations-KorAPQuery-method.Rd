@@ -102,10 +102,10 @@ q <- KorAPConnection() |>
 q@collectedMatches$pos$left[1] # POS tags for the left context of the first match
 
 # Search for complete person-name spans, including multi-token names,
-# in a small sample of DeLiKo@DNB. Retrieve their NE annotations.
-dnb <- KorAPConnection("https://korap.dnb.de")
-sampleVC <- "pubDate in 2020 & textSigle = /.*05/"
-q <- corpusQuery(dnb, "<corenlp/ne=PER>", vc = sampleVC, metadataOnly = FALSE) |>
+# in freely accessible DeReKo texts (2026-III or later).
+dereko <- KorAPConnection()
+sampleVC <- "corpusSigle = WPD17 & textSigle = /.*98721/ & availability = /CC.*/"
+q <- corpusQuery(dereko, "<corenlp/ne=PER>", vc = sampleVC, metadataOnly = FALSE) |>
   fetchNext(maxFetch = 10) |>
   fetchAnnotations(foundry = c("tt", "corenlp"))
 # One row per token, grouped by the original match number
@@ -115,6 +115,8 @@ q |>
   tidyr::unnest(c(token, ne))
 
 # Direct speech and named entities in DeLiKo@DNB
+dnb <- KorAPConnection("https://korap.dnb.de")
+sampleVC <- "pubDate in 2020 & textSigle = /.*05/"
 q <- corpusQuery(dnb, "<qm/speech=direct>", vc = sampleVC, metadataOnly = FALSE) |>
   fetchNext(maxFetch = 10) |>
   fetchAnnotations(foundry = c("tt", "qm", "corenlp"))

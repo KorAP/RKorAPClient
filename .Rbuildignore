@@ -22,3 +22,4 @@
 \.gitlab-ci\.yml$
 ^\.github$
 ^\ .gitlab-ci-local
+(^|/)Rplots\.pdf$
