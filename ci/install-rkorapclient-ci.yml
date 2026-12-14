@@ -55,6 +55,8 @@
     - R -q -e 'pak::pak("devtools")'
     - end_section installing
     - start_section local_install "Installing RKorAPClient and test dependencies from source"
-    - R -q -e 'pak::pak(".", dependencies = TRUE)'
+    # Browser tests are off here. Without chromote, pak does not try to add a PPA
+    # for Chromium, which fails whenever Launchpad does.
+    - R -q -e 'pak::pak(c(".", "chromote=?ignore"), dependencies = TRUE)'
     - ccache -s
     - end_section local_install
