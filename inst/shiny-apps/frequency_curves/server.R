@@ -1,8 +1,10 @@
 useEcharts <- identical(getOption("rkorap.frequency_curves"), "echarts")
 hc_theme <- if (require(idsThemeR)) {
   idsThemeR::hc_theme_ids_light()
+} else if ("preset" %in% names(formals(highcharter::hc_theme))) {
+  highcharter::hc_theme("hcrt") # highcharter >= 12 replaced hc_theme_hcrt()
 } else {
-  hc_theme_hcrt()
+  getExportedValue("highcharter", "hc_theme_hcrt")()
 }
 if (useEcharts && is.null(getOption("rkorap.echarts.theme")) &&
     requireNamespace("idsThemeR", quietly = TRUE) &&
