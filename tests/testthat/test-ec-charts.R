@@ -270,6 +270,17 @@ test_that("rendered ECharts plots are safe, localized, clickable and switchable"
     return [e[0] / interval % 1 !== 0, e[1] / interval % 1 !== 0, f(e[0]), f(e[1])]; })()")
   expect_identical(ends, list(TRUE, TRUE, "", ""))
 
+  # The credits have a line of their own below the legend, and can be hidden.
+  credits <- "[...document.querySelectorAll('.echarts4r svg text')].map(t => t.textContent)"
+  render(ec_freq_by_year_ci(years))
+  expect_true("KorAP R Client Package" %in% unlist(evaluate(credits)))
+  expect_true(evaluate("(() => { const box = i => { const g = c.getViewOfComponentModel(c.getModel().getComponent(...i)).group,
+    r = g.getBoundingRect().clone(); r.applyTransform(g.getComputedTransform()); return r; };
+    const credit = box(['title', c.getOption().title.length - 1]), legend = box(['legend']);
+    return credit.y >= legend.y + legend.height - 3; })()"))
+  render(ec_freq_by_year_ci(years) |> ec_credits(enabled = FALSE))
+  expect_false("KorAP R Client Package" %in% unlist(evaluate(credits)))
+
   # Years are labelled at regular steps, without an extra label at the end of the axis.
   render(ec_freq_by_year_ci(ecYearData(years = 1980:2025)))
   expect_true("2020" %in% axisTexts())

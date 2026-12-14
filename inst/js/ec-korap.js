@@ -32,10 +32,16 @@ function (el, x, spec, korapChartText) {
       textStyle: { fontSize: 11, fontWeight: 'normal', lineHeight: 15, width: Math.max(width - 30, 100), overflow: 'break' } };
   }
   var theirs = Object.assign({}, x.opts);
+  // Credits like those of the hc_ plots, see ec_credits(), in a line of their own at the bottom.
+  var credits = Object.assign({ show: true, text: 'KorAP R Client Package',
+    link: 'https://github.com/KorAP/RKorAPClient/' }, theirs.korapCredits);
+  delete theirs.korapCredits;
+  var credit = credits.show ? 12 : 0;
+  if (option.title[1]) option.title[1].bottom += credit;
   // Room for the caption, the legend above it, a timeline and, where the value axis is below, its title.
   var below = lines ? lines * 15 + 6 : 0;
   if (option.legend.show !== false && option.legend.bottom !== undefined) {
-    option.legend.bottom += below;
+    option.legend.bottom += below + credit;
     below += 30;
   }
   // A slider that was added with e_datazoom() and not placed explicitly
@@ -43,7 +49,7 @@ function (el, x, spec, korapChartText) {
     zoom = Object.assign({ filterMode: 'none' }, zoom);
     if ((zoom.type || 'slider') !== 'slider' || zoom.orient === 'vertical' || zoom.yAxisIndex !== undefined ||
         zoom.bottom !== undefined || zoom.top !== undefined) return zoom;
-    zoom = Object.assign({ height: 22 }, zoom, { bottom: below + 10 });
+    zoom = Object.assign({ height: 22 }, zoom, { bottom: below + credit + 10 });
     if (spec.locale.kind === 'year')
       zoom = Object.assign({ labelFormatter: function (v) { return String(new Date(v).getFullYear()); } }, zoom);
     below += zoom.height + 14;
@@ -73,7 +79,7 @@ function (el, x, spec, korapChartText) {
   var yearTitle = spec.locale.kind === 'year' ? 16 : 0;
   if (yearTitle) Object.assign(option.xAxis, { name: text.de ? 'Jahr' : 'Year', nameLocation: 'middle', nameGap: 28 });
   grids.forEach(function (grid) {
-    grid.bottom += (below ? below + (horizontal ? 20 : 0) : 0) + yearTitle;
+    grid.bottom += (below ? below + (horizontal ? 20 : 0) : 0) + yearTitle + credit;
     if (aside && !panels) grid.right += aside;
   });
   if (aside && panels) {
@@ -258,6 +264,9 @@ function (el, x, spec, korapChartText) {
   var added = theirs.title && [].concat(theirs.title)[0];
   if (added && added.text && !option.title[0].text) grids.concat(option.title.slice(2)).forEach(function (part) { part.top += 34; });
   var ink = '#737373';
+  // Added last: the titles before it belong to the plot, its caption and its panels.
+  if (credits.show) option.title.push({ text: credits.text, link: credits.link, right: 8, bottom: 2, padding: 0,
+    textStyle: { fontSize: 9, fontWeight: 'normal', color: '#999999' } });
   chart.setOption(option, true);
   if (Object.keys(theirs).length) {
     chart.setOption(theirs);

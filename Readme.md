@@ -209,6 +209,7 @@ further styling with highcharter or echarts4r functions are specific to each lib
 | `hc_freq_bar_ci()` | `ec_freq_bar_ci()` |
 | `hc_dispersion()` | `ec_dispersion()` |
 | `hc_add_onclick_korap_search()` | `ec_add_onclick_korap_search()` |
+| `highcharter::hc_credits(enabled = FALSE)` | `ec_credits(enabled = FALSE)` |
 
 ```r
 options(rkorap.echarts.theme = list(color = c("#003366", "#CC6600")))

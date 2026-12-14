@@ -6,7 +6,9 @@
   `ec_dispersion()` and `ec_add_onclick_korap_search()`. They show the same values
   as their `hc_` counterparts, can switch all curves at once and support personal
   themes with `options(rkorap.echarts.theme = )`. A timeline and zoom buttons can be
-  added with echarts4r functions. They require echarts4r 0.6.0 or later.
+  added with echarts4r functions. Like the Highcharts plots, they name the package
+  in a corner, which `ec_credits(enabled = FALSE)` hides. They require echarts4r
+  0.6.0 or later.
 
 - Added the experimental **`textFrequencyQuery()`** to compute frequencies in every
   single text of virtual corpora, including texts without hits, and **`ec_boxplot()`**
