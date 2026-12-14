@@ -46,8 +46,8 @@ chartGoogleTheme <- function(...) {
 korapHighchart <- function(height = NULL, series = 1L, colors = chartPalette(series)) {
   fallback <- chartGoogleTheme(colors = colors,
     plotOptions = list(errorbar = list(color = "#737373"),
-      arearange = list(color = "#808080", fillOpacity = 0.15, lineWidth = 0),
-      areasplinerange = list(color = "#808080", fillOpacity = 0.15, lineWidth = 0)))
+      arearange = list(fillOpacity = 0.18, lineWidth = 0),
+      areasplinerange = list(fillOpacity = 0.18, lineWidth = 0)))
   theme <- getOption("highcharter.theme")
   # highcharter installs this theme on load, even when no theme was chosen.
   # Compare the whole theme, so customized fonts/backgrounds/palettes (including

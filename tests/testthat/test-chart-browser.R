@@ -87,6 +87,10 @@ test_that("rendered tooltips include corpus headers and use the intended palette
   })()")
   expect_true(startsWith(text, "2023"), info = text)
   expect_identical(evaluate("Highcharts.charts.find(Boolean).series[2].graph.attr('stroke')"), "#FF7F0E")
+  # The confidence band has the colour of its curve.
+  # Older Highcharts puts the opacity into the colour, newer ones into fill-opacity.
+  expect_match(evaluate("Highcharts.charts.find(Boolean).series[3].area.attr('fill')"),
+    "^(#FF7F0E|rgba\\(255,127,14,0\\.18\\))$")
   # The time axis has a title, unless one was set.
   expect_identical(evaluate("Highcharts.charts.find(Boolean).xAxis[0].axisTitle.textStr"), "Year")
   render(hc_freq_by_year_ci(d) |> highcharter::hc_xAxis(title = list(text = "Publication year")))

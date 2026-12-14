@@ -39,6 +39,8 @@
   server address, and `cacheAs` files are used for another address of the same
   index, with a message. A count therefore needs no recomputing when the same
   index is reached via an SSH tunnel, a renamed host or a copy of the index.
+- The confidence bands of `hc_freq_by_year_ci()` have the colour of their curve
+  again, as before 1.5.0, instead of grey.
 - `hc_` plots keep RKorAPClient's colours with highcharter versions that no
   longer set `highcharter.color_palette` (0.12 and later).
 - `textMetadata()` puts each part of a text sigle in its own URL path segment
