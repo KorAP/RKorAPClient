@@ -112,7 +112,7 @@ ec_freq_by_year_ci <- function(df, as.alternatives = NULL,
     xAxis = list(type = "time", minInterval = 366 * 24 * 3600 * 1000, axisLabel = list(formatter = "{yyyy}", hideOverlap = TRUE, showMaxLabel = TRUE)),
     yAxis = list(type = "value", min = 0,
       name = if (as.alternatives) "" else ylabel),
-    legend = list(icon = "circle"),
+    legend = list(icon = "circle", itemWidth = 14),
     series = c(curves, bands)
   ), list(kind = "year"), chartYearPalette(), "axis", unit = if (as.alternatives) ylabel else "",
     frequencySeries = length(curves))

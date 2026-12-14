@@ -151,11 +151,15 @@ korapEchart <- function(option, locale, palette, trigger, horizontal = FALSE, he
                         unit = "", frequencySeries = length(option$series), categories = 0L) {
   locale <- c(list(language = chartLanguage()), locale)
   option$toolbox <- list(right = 10, feature = list(saveAsImage = list(show = TRUE)))
-  option$legend <- c(list(type = "scroll"),
+  option$legend <- c(list(type = "scroll", itemGap = 20, selectorButtonGap = 20),
     if (is.null(option$legend$top)) list(left = "center", bottom = 4), option$legend)
   # One entry needs neither a legend nor buttons to switch all entries.
   names <- unique(vapply(option$series, `[[`, "", "name"))
-  if (length(names) > 1L) option$legend$selector <- list(list(type = "all"), list(type = "inverse"))
+  if (length(names) > 1L) {
+    option$legend$selector <- list(list(type = "all"), list(type = "inverse"))
+    option$legend$selectorLabel <- list(fontSize = 10, color = "#999999", borderColor = "rgba(128,128,128,0.3)",
+      padding = c(2L, 6L))
+  }
   else option$legend$show <- FALSE
   # A canvas would be a bitmap: blurry when zoomed and in exported images.
   e <- echarts4r::e_charts(height = height, renderer = "svg")

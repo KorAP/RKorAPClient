@@ -358,6 +358,20 @@ function (el, x, spec, korapChartText) {
     chart.resize(); // redraw the whiskers
   }
 
+  // Saved images leave out the All and None buttons, which only work on a page.
+  // The save button of the toolbox calls getDataURL() too.
+  var getDataURL = chart.getDataURL;
+  chart.getDataURL = function () {
+    var legend = [].concat(chart.getOption().legend || [])[0];
+    var buttons = legend && legend.selector;
+    if (buttons) chart.setOption({ legend: { selector: false } });
+    try {
+      return getDataURL.apply(chart, arguments);
+    } finally {
+      if (buttons) chart.setOption({ legend: { selector: buttons } });
+    }
+  };
+
   // ECharts offers "all" and "inverse" buttons only: let the second one mean none.
   chart.on('legendinverseselect', function (e) {
     var shown = Object.keys(e.selected).filter(function (name) { return e.selected[name]; });

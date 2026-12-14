@@ -281,6 +281,17 @@ test_that("rendered ECharts plots are safe, localized, clickable and switchable"
   render(ec_freq_by_year_ci(years) |> ec_credits(enabled = FALSE))
   expect_false("KorAP R Client Package" %in% unlist(evaluate(credits)))
 
+  # The image saved with the toolbox button has no All and None buttons; the page keeps them.
+  render(ec_freq_by_year_ci(years))
+  evaluate("HTMLAnchorElement.prototype.dispatchEvent = function () { window.saved = this.href; return true; }; 1")
+  click(evaluate("(() => { const g = c.getViewOfComponentModel(c.getModel().getComponent('toolbox')).group,
+    r = g.getBoundingRect().clone(), b = c.getDom().getBoundingClientRect(); r.applyTransform(g.getComputedTransform());
+    return [b.left + r.x + r.width / 2, b.top + r.y + r.height / 2]; })()"))
+  saved <- utils::URLdecode(evaluate("window.saved"))
+  expect_true(grepl("KorAP R Client Package", saved, fixed = TRUE))
+  expect_false(grepl(">Keine<", saved, fixed = TRUE))
+  expect_true("Keine" %in% unlist(evaluate(credits)))
+
   # Years are labelled at regular steps, without an extra label at the end of the axis.
   render(ec_freq_by_year_ci(ecYearData(years = 1980:2025)))
   expect_true("2020" %in% axisTexts())
